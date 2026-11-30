@@ -1,4 +1,4 @@
-# Current · Coastal water quality
+# Current · coastal water quality
 
 **Current** is the project. It has two parts:
 
