@@ -152,10 +152,44 @@ How it changed:
 - The status word changed from Doto to round dots drawn on a 7-row grid, like an airport departures board, with only the lit dots shown. CAUTION and NO DATA first came within 5px of the ring, so I compared ways to narrow them while keeping one size for every reading ([animation/status-word-widths.html](animation/status-word-widths.html)). I kept a 3-dot-wide I and word space, with dots at about 91% of the first size (4px dots on a 5.1px grid, 35px tall). That leaves about 21px between the longest words and the ring.
 - An animation audit found two visual fixes, which I compared side by side ([animation/ripple-fixes-before-after.html](animation/ripple-fixes-before-after.html)) and kept. The white reading dot no longer grows from nothing and overshoots; it fades in from 60% size. "CHECKING WATER" now fades in and out with easing instead of at a constant rate.
 
-The motion lives in an HTML prototype ([app/prototypes/opening-animation.html](../app/prototypes/opening-animation.html), also published as a private claude.ai artifact) with controls for the reading, the load time and playback speed. In Figma there are two sections, each with keyframe screens taken from the prototype's own timing and a timing strip with each phase's durations, easing and rules:
+The motion lives in an HTML prototype ([app/opening-animation.html](../app/opening-animation.html), also published as a private claude.ai artifact) with controls for the reading, the load time and playback speed. In Figma there are two sections, each with keyframe screens taken from the prototype's own timing and a timing strip with each phase's durations, easing and rules:
 
 - **2 · Dots animation** (current): eight frames (ripple 0.50 s, ripple at the rim 1.00 s, clear with the outer ring alone 1.20 s, chase 1.85 s, fill 2.90 s, settle 6.55 s, No data melt 2.55 s and No data settle), all with the current header and the round-dot status word.
 - **1 · Rings animation** (original): seven frames (ping, draw, chase, fill at 3.20 s, settle, No data melt and No data settle).
+
+### The homepage below the hero (Nov 30, 2026)
+
+Goal: a full homepage, with everything under the hero worked out in Figma before any code.
+
+**References.** Project Neptune (California) leads with a forecast, labels risk as Low / Moderate / High, and pairs every claim with "follow official advisories". It shows only a date, with no "last updated" time. Heal the Bay's Beach Report Card shows Dry and Wet grades with their age ("4 days ago"), where the sample is taken, the monitoring agency, and a long day-by-day history of Good and Poor. Claude summarized both. Heal the Bay's pages only load in a real browser, so Claude read them in one.
+
+**Decisions I made:**
+
+- Current runs like Neptune: a prediction model, with the lab sample as one input among many.
+- Keep GOOD / CAUTION / POOR rather than risk words. They are easier to read with the colors and describe water quality.
+- The grey state becomes **UNAVAILABLE**, for when the system or beacon can't update. A missing or old lab sample shows a confidence note under the status instead. The prototype only needs one Unavailable screen.
+- Official advisories get their own section and say so when there are none. A **closure** overrides the hero. A warning sits in the advisory section, and the hero keeps its prediction.
+- No forecast days. History stays, but low on the page, as a dot chart that fits the brand.
+- Lab result gets its own card because it is the only measured value.
+- One continuous scroll rather than tabs. The old pill tabs were removed.
+
+**Wireframes** (Figma section **Homepage · Below-hero wireframes**). Gray, low-fidelity versions of the full scroll: A (every section a full-width card), B (mixed widths: half-width evidence cards, small condition tiles, a swipeable nearby row) and C (my picks: B's advisory line and report grid, A's lab, conditions, nearby, history and sources). Changes I asked for along the way: every section is a titled card, with no labels between cards. The section order is Official advisories, Today's report, Latest lab sample, Conditions, Nearby beaches, History and Sources. "Why this prediction" became "Today's report". History offers only 7 and 30 days. Wind was removed from Conditions because it changes too often to keep up to date. "Tested by" and "See all beaches" were removed. In the report cards, the "raises risk / lowers risk" pills were unclear. I replaced them with an arrow (up = better water, down = worse, dash = minimal effect) and a sentence that explains the effect.
+
+**Styled references I chose.** From rondesignlab (Instagram): a card where the number is the focus and the label sits small above it, a round glass bubble around an arrow, and a stride bar that marks a reading with only a thin line and a small triangle. From the iOS Weather app: each card has one thing that catches the eye first (43°, "33 Good", 7:00 AM) with smaller supporting text. Claude could only see the Instagram grid without logging in, so I sent screenshots.
+
+**Styled mockup** (Figma section **Homepage · Styled mockup (Caution)**, built from wireframe C on a copy of the Dockweiler Caution hero). Cards use the design system's glass fill, glass outline, Glass blur effect and color variables. Choices and changes:
+
+- Every card is neutral glass. Color appears only where it means status (nearby beaches, the edge glow), so a green card is never mistaken for "good".
+- I tried Doto numerals in the report cards, then removed them. All values are Geist Light. The descriptions use mixed weight: the key words are brighter.
+- Lab sample: the large "110" with MPN/100 mL, a thin line with a white triangle (no limit tick, no labels), "Slightly above the safe limit of 104." and the sample date.
+- Tide became "High tide · 3.2 ft", the same size and alignment as "8 UV".
+- History is black and white: a filled dot means the prediction matched the lab test, a hollow dot means it didn't, and a tiny dot means there was no lab test that day.
+- Nearby beaches: I tried colored words on frosted pills, then on near-white pills. Red and green were hard to read on the frosted glass, and yellow was hard to read on white. The pills are back on frosted glass, with a colored dot. Black or white text on them is still to decide.
+- The arrow bubbles first used the Arrow component turned on its side. It looked off-center in Figma, so they became simple 12 px arrow icons, no longer linked to the component.
+
+**Phone prototype** ([app/index.html](../app/index.html)). The Caution report as a real mobile web page, so the opening animation and the report can be tested together by scanning a QR code. The animation code is copied from `opening-animation.html` (same timing, 1.5 s simulated load, reduced motion respected), with the controls removed. The hero scales down on phones narrower than 378 px. The 7D / 30D toggle works. All values are placeholders. Checked in a 390 × 844 browser window: the reading lands at about 3.3 s, the glow pulses twice and the lab number counts up. It has not been checked on a real phone yet.
+
+**Still open:** contrast of the dimmer text (about 55% white) on grey glass across the whole page; black or white text on the status pills; how the confidence note, warning and closure states look; whether the triangle means anything without the 104 tick.
 
 ## The design system now
 
