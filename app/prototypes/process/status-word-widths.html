@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Status Word Widths</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #3f4146; --card: #6a6d73; --text: #f5f5f7; --text-2: rgba(255,255,255,.72); --muted: rgba(255,255,255,.55);
+  --track: rgba(255,255,255,.18); --line: rgba(255,255,255,.12); --warn: #ffd36b;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #2f3135; } }
+:root[data-theme="dark"] { --bg: #2f3135; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.5 Geist, system-ui, sans-serif; }
+main { max-width: 1440px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font: 600 22px/1.2 Geist, sans-serif; margin: 0 0 6px; }
+.lede { color: var(--text-2); margin: 0 0 28px; max-width: 70ch; }
+section { border-top: 1px solid var(--line); padding: 24px 0 28px; }
+h2 { font: 600 17px/1.3 Geist, sans-serif; margin: 0 0 4px; }
+.note { color: var(--text-2); margin: 0 0 16px; max-width: 75ch; font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 16px; }
+.card { width: 328px; max-width: 100%; background: var(--card); border-radius: 20px; padding: 0 0 14px; }
+.hero { position: relative; width: 328px; height: 300px; max-width: 100%; margin: 0 auto; }
+.hero svg.ring { position: absolute; left: 0; top: 0; }
+.label { position: absolute; left: 0; right: 0; top: 113px; text-align: center; font: 400 11px/14px "Geist Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.word { position: absolute; left: 0; right: 0; top: 135px; height: 48px; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.word.nodata { color: rgba(255,255,255,.85); }
+.word svg { display: block; overflow: visible; }
+.meta { font: 400 12px/1.4 "Geist Mono", monospace; color: var(--muted); text-align: center; }
+.meta b { font-weight: 400; color: var(--text); }
+.meta .tight { color: var(--warn); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Status word widths</h1>
+  <p class="lede">Each row shows all four readings inside the real ring (inner edge 242px across). Within each row every reading uses the same dot size and spacing. The number under each ring is the space left between the word and the ring on each side.</p>
+  <div id="options"></div>
+</main>
+<script>
+const FULL = {
+  A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+  C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+  D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+  G: ['.###.','#...#','#....','#.###','#...#','#...#','.####'],
+  I: ['.###.','..#..','..#..','..#..','..#..','..#..','.###.'],
+  N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+  O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+  P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+  R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+  T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+  U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+  ' ': ['.....','.....','.....','.....','.....','.....','.....'],
+};
+// Proportional: same letters, but I and the word space are 3 columns wide
+const PROP = { ...FULL,
+  I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
+  ' ': ['...','...','...','...','...','...','...'],
+};
+// Condensed 4 x 7 letters (I, T and space narrower still)
+const COND = {
+  A: ['.##.','#..#','#..#','####','#..#','#..#','#..#'],
+  C: ['.##.','#..#','#...','#...','#...','#..#','.##.'],
+  D: ['###.','#..#','#..#','#..#','#..#','#..#','###.'],
+  G: ['.##.','#..#','#...','#.##','#..#','#..#','.###'],
+  I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
+  N: ['#..#','##.#','##.#','#.##','#.##','#..#','#..#'],
+  O: ['.##.','#..#','#..#','#..#','#..#','#..#','.##.'],
+  P: ['###.','#..#','#..#','###.','#...','#...','#...'],
+  R: ['###.','#..#','#..#','###.','#.#.','#..#','#..#'],
+  T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+  U: ['#..#','#..#','#..#','#..#','#..#','#..#','.##.'],
+  ' ': ['..','..','..','..','..','..','..'],
+};
+
+const OPTIONS = [
+  { name: 'Current', note: 'Every letter 5 dots wide, 1 empty column between letters. CAUTION and NO DATA come within a few pixels of the ring.', glyphs: FULL, pitch: 5.6, r: 2.2 },
+  { name: 'A · Narrow I and space', note: 'Same letters and dot size. Only the I and the gap in NO DATA shrink to 3 columns, like a proportional font. Saves about 11px.', glyphs: PROP, pitch: 5.6, r: 2.2 },
+  { name: 'B · Condensed letters', note: 'Same dot size and height (7 rows), but most letters are 4 dots wide instead of 5, and I and the space are narrower too. T keeps its full width so the stem stays centered. GOOD and POOR get narrower too, so all four stay one family.', glyphs: COND, pitch: 5.6, r: 2.2 },
+  { name: 'C · Smaller dots, all readings', note: 'Current letters, but the whole matrix is about 85% size for every reading. Simplest change; GOOD and POOR shrink by the same amount.', glyphs: FULL, pitch: 4.8, r: 1.9 },
+  { name: 'C2 · In-between size', note: 'Current letters at about 91% for every reading (dots 4.0px, 35px tall). Between the current size and C.', glyphs: FULL, pitch: 5.1, r: 2.0 },
+  { name: 'A + C2 · Narrow I and space, in-between size', note: 'A’s narrow I and space at the in-between size. Nearly as much room as C, with letters 2px taller.', glyphs: PROP, pitch: 5.1, r: 2.0 },
+  { name: 'D · Condensed, a touch smaller', note: 'B at 92% size. Most breathing room while staying close to the current scale.', glyphs: COND, pitch: 5.15, r: 2.0 },
+];
+
+const READINGS = [['Good', 'good', .85, '#3ad07a'], ['Caution', 'caution', .55, '#f5c542'], ['Poor', 'poor', .18, '#ff5c4e'], ['No data', 'nodata', 0, null]];
+
+function matrix(text, G, pitch, r) {
+  const chars = [...text.toUpperCase()];
+  let col = 0, dots = '';
+  chars.forEach((ch, i) => {
+    const g = G[ch] || G[' '];
+    g.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '#') dots += `<circle cx="${(r + (col + x) * pitch).toFixed(2)}" cy="${(r + y * pitch).toFixed(2)}" r="${r}"/>`;
+    }));
+    col += g[0].length + (i < chars.length - 1 ? 1 : 0);
+  });
+  const w = (col - 1) * pitch + r * 2, h = 6 * pitch + r * 2;
+  return { w, h, svg: `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" fill="currentColor" aria-hidden="true">${dots}</svg>` };
+}
+
+// Ring geometry from the prototype: center (164,159), R 130, stroke 18, horseshoe from 133° spanning 274°
+const CX = 164, CY = 159, R = 130, SW = 18, A0 = 133.04, SPAN = 273.91;
+function arc(a0, a1) {
+  const p = a => [CX + R * Math.cos(a * Math.PI / 180), CY + R * Math.sin(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+}
+function ringSVG(target, color) {
+  const fill = target > 0 ? `<path d="${arc(A0, A0 + SPAN * target)}" stroke="${color}" stroke-width="${SW}" stroke-linecap="round" fill="none"/>` : '';
+  return `<svg class="ring" width="328" height="300" viewBox="0 0 328 300" aria-hidden="true"><path d="${arc(A0, A0 + SPAN)}" stroke="var(--track)" stroke-width="${SW}" stroke-linecap="round" fill="none"/>${fill}</svg>`;
+}
+
+const inner = R - SW / 2;
+document.getElementById('options').innerHTML = OPTIONS.map(o => `
+  <section>
+    <h2>${o.name}</h2>
+    <p class="note">${o.note}</p>
+    <div class="row">
+      ${READINGS.map(([word, cls, t, col]) => {
+        const m = matrix(word, o.glyphs, o.pitch, o.r);
+        const chord = 2 * Math.sqrt(inner * inner - (m.h / 2) ** 2);
+        const side = (chord - m.w) / 2;
+        return `<div class="card">
+          <div class="hero">${ringSVG(t, col)}<div class="label">Water quality</div>
+            <div class="word ${cls === 'nodata' ? 'nodata' : ''}" role="img" aria-label="${word}">${m.svg}</div></div>
+          <div class="meta">${Math.round(m.w)}px wide · <b class="${side < 15 ? 'tight' : ''}">${Math.round(side)}px</b> to ring each side</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </section>`).join('');
+</script>
+</body>
+</html>
