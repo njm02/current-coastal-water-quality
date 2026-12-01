@@ -623,12 +623,37 @@ body {
     $('ent').textContent = Math.round(D.ent * (reduce ? 1 : eOutCubic(clamp((T - t0) / 700))));
   }
 
+  // ---------- early cards: scrolling during the intro brings the cards in sooner ----------
+  // Each card fades over 800 ms, 90 ms after the one above it. The ring, word, glow and the
+  // message under the ring keep their normal timing, so the verdict still arrives with the word.
+  // Tried against fast-forward, instant cut and fade-to-end in process/skip-opening-options.html.
+  const cards = reveals.filter(el => !el.closest('.message'));
+  const labCard = cards.indexOf($('labCard'));
+  const CARD_MS = 800, CARD_GAP = 90;
+  let early = null;   // intro time when the first scroll happened
+  function onScroll() {
+    if (early === null && T < TL.content) early = T;
+    removeEventListener('scroll', onScroll);
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+  function showCardsEarly(T) {
+    cards.forEach((el, k) => {
+      // whichever is further along wins: the early fade or the normal reveal from render()
+      const o = Math.max(+el.style.opacity, eOutCubic(clamp((T - early - k * CARD_GAP) / CARD_MS)));
+      el.style.opacity = o;
+      el.style.transform = reduce || o >= 1 ? '' : `translateY(${(1 - o) * 14}px)`;
+    });
+    const n = Math.round(D.ent * (reduce ? 1 : eOutCubic(clamp((T - early - labCard * CARD_GAP) / 900))));
+    $('ent').textContent = Math.max(n, +$('ent').textContent);
+  }
+
   // ---------- loop: plays once on open ----------
-  let start = null;
+  let start = null, T = 0;
   function tick(now) {
     if (start === null) start = now;
-    const T = Math.min(now - start, TL.total);
+    T = Math.min(now - start, TL.total);
     render(T);
+    if (early !== null) showCardsEarly(T);
     if (T < TL.total) requestAnimationFrame(tick);
   }
 
