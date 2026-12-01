@@ -150,8 +150,6 @@ button[aria-pressed="true"] { background: var(--ink); color: #000; }
         el.style.opacity = o;
         el.style.transform = o >= 1 ? '' : 'translateY(' + ((1 - o) * 14) + 'px)';
       });
-      const n = Math.round(D.ent * eOutCubic(clamp((T - early - (labIdx - 3) * 90) / 900)));
-      $('ent').textContent = Math.max(n, +$('ent').textContent);
     }
     if (T < TL.total) requestAnimationFrame(tick);
     else { done = true; start = -1e9; parent.postMessage({ elapsed: Math.round(now - start0) }, '*'); }

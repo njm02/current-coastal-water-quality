@@ -380,7 +380,6 @@ body {
   const sheet = $('sheet'), word = $('word'), loadLabel = $('loadLabel');
   const heads = [...document.querySelectorAll('[data-head]')];
   const reveals = [...document.querySelectorAll('[data-reveal]')];
-  const labIdx = reveals.indexOf($('labCard'));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -619,16 +618,37 @@ body {
       el.style.opacity = o;
       el.style.transform = reduce || o >= 1 ? '' : `translateY(${(1 - o) * 14}px)`;
     });
-    const t0 = TL.content + (reduce ? 0 : labIdx * 55);
-    $('ent').textContent = Math.round(D.ent * (reduce ? 1 : eOutCubic(clamp((T - t0) / 700))));
+    playLab(); // starts the lab count-up if its card is already on screen and fading in
   }
+
+  // ---------- lab sample: counts up the first time its card is on screen ----------
+  // The card sits well below the first screen on a phone, so counting during the intro was never seen.
+  // Waits until half the card is in view and the card has started fading in, then plays once:
+  // the number counts 0 → reading while the marker slides along the line to the same spot.
+  const labEl = $('labCard'), entEl = $('ent'), marker = labEl.querySelector('.line svg');
+  const MARK_AT = D.ent / 200 * 100;   // % along the 0–200 line
+  const LAB_MS = 900;
+  function setLab(p) { entEl.textContent = Math.round(D.ent * p); marker.style.left = (MARK_AT * p) + '%'; }
+  let labInView = false, labPlayed = reduce;   // reduced motion: show the result, no count
+  setLab(reduce ? 1 : 0);
+  function playLab() {
+    if (labPlayed || !labInView || +labEl.style.opacity < .05) return;
+    labPlayed = true; labWatch.disconnect();
+    const t0 = performance.now();
+    requestAnimationFrame(function step(now) {
+      const p = eOutCubic(clamp((now - t0) / LAB_MS));
+      setLab(p);
+      if (p < 1) requestAnimationFrame(step);
+    });
+  }
+  const labWatch = new IntersectionObserver(([e]) => { labInView = e.intersectionRatio >= .5; playLab(); }, { threshold: .5 });
+  labWatch.observe(labEl);
 
   // ---------- early cards: scrolling during the intro brings the cards in sooner ----------
   // Each card fades over 800 ms, 90 ms after the one above it. The ring, word, glow and the
   // message under the ring keep their normal timing, so the verdict still arrives with the word.
   // Tried against fast-forward, instant cut and fade-to-end in process/skip-opening-options.html.
   const cards = reveals.filter(el => !el.closest('.message'));
-  const labCard = cards.indexOf($('labCard'));
   const CARD_MS = 800, CARD_GAP = 90;
   let early = null;   // intro time when the first scroll happened
   function onScroll() {
@@ -643,8 +663,7 @@ body {
       el.style.opacity = o;
       el.style.transform = reduce || o >= 1 ? '' : `translateY(${(1 - o) * 14}px)`;
     });
-    const n = Math.round(D.ent * (reduce ? 1 : eOutCubic(clamp((T - early - labCard * CARD_GAP) / 900))));
-    $('ent').textContent = Math.max(n, +$('ent').textContent);
+    playLab();
   }
 
   // ---------- loop: plays once on open ----------
