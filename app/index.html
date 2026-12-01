@@ -27,7 +27,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-html { touch-action: manipulation; } /* no double-tap zoom */
+*, *::before, *::after { touch-action: manipulation; } /* no double-tap zoom: touch-action isn't inherited, so it goes on every element */
 body {
   position: relative; display: flow-root; /* the backdrop can cover the whole page; flow-root stops the sheet's top margin leaking out */
   min-height: 100vh;
@@ -690,6 +690,13 @@ body {
   // ---------- no pinch zoom ----------
   // iOS Safari ignores user-scalable=no, so stop its pinch gesture directly (feels like an app).
   ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
+  // Fallback for double-tap zoom: if a second tap lands within 300 ms of the first, cancel it.
+  let lastTap = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTap < 300) e.preventDefault();
+    lastTap = now;
+  }, { passive: false });
 </script>
 </body>
 </html>
