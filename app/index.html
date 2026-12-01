@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#a8b5c2">
+<meta name="theme-color" content="#c6d6e4">
 <title>Current · Dockweiler State Beach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,6 +41,9 @@ body {
 .backdrop {
   position: absolute; top: 0; left: 0; right: 0; height: 100lvh; z-index: 0;
   background:
+    /* top edge fades into one flat sky color, the same color Safari fills the strip under the clock with,
+       so there is no line where Safari's strip meets the page */
+    linear-gradient(180deg, #c6d6e4 0px, rgba(198,214,228,0) 90px),
     radial-gradient(60% 22% at 50% 0%, rgba(216,232,246,.95), rgba(216,232,246,0) 100%),
     radial-gradient(45% 18% at 15% 4%, rgba(207,226,244,.9), rgba(207,226,244,0) 100%),
     linear-gradient(180deg, #a8b5c2 0%, #878e95 32%, #78756f 52%, #a8a6a1 76%, #d1cfcc 100%);
@@ -70,12 +73,12 @@ body {
   --glow: 255, 214, 10;
   --glow-o: 0;
   position: relative;
-  margin: calc(env(safe-area-inset-top, 0px) + 84px) 12px 0;
-  padding: 33px 25px calc(40px + env(safe-area-inset-bottom, 0px));
-  border-radius: 40px 40px 0 0;
+  margin: calc(env(safe-area-inset-top, 0px) + 84px) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  padding: 33px 25px 40px;
+  border-radius: 40px; /* rounded at the bottom too, so the glow ends in curves instead of being cut off */
   background: linear-gradient(180deg, rgba(92,97,105,.72), rgba(92,97,105,.86));
   backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
-  border: 1px solid var(--app-glass-stroke); border-bottom: 0;
+  border: 1px solid var(--app-glass-stroke);
   box-shadow:
     inset 0 0 30px rgba(var(--glow), calc(.6 * var(--glow-o))),
     inset 0 0 8px rgba(var(--glow), calc(.75 * var(--glow-o)));
@@ -672,6 +675,14 @@ body {
 
   requestAnimationFrame(tick);
 })();
+
+  // ---------- Safari edge color ----------
+  // Safari fills the strip under the clock (before scrolling) and the strip below the end of the page
+  // with the page's background color. Sky at the top, sand once scrolled, so each strip matches what it touches.
+  const SKY = '#c6d6e4', SAND = '#d1cfcc';
+  const edgeColor = () => { document.body.style.backgroundColor = window.scrollY < 40 ? SKY : SAND; };
+  edgeColor();
+  window.addEventListener('scroll', edgeColor, { passive: true });
 </script>
 </body>
 </html>
