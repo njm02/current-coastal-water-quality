@@ -27,6 +27,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+html, body { overscroll-behavior: none; } /* no rubber-band stretch at the top or bottom, so the menu bar stays put */
 *, *::before, *::after { touch-action: manipulation; } /* no double-tap zoom: touch-action isn't inherited, so it goes on every element */
 body {
   position: relative; display: flow-root; /* the backdrop can cover the whole page; flow-root stops the sheet's top margin leaking out */
