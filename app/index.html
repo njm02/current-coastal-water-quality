@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#c6d6e4">
 <title>Current · Dockweiler State Beach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,9 +27,11 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
+html { touch-action: manipulation; } /* no double-tap zoom */
 body {
+  position: relative; display: flow-root; /* the backdrop can cover the whole page; flow-root stops the sheet's top margin leaking out */
   min-height: 100vh;
-  background: #d1cfcc; /* the backdrop's last color, so the page continues it below the first screen */
+  background: #d1cfcc; /* the backdrop's last color */
   color: var(--app-text);
   font-family: var(--text);
   -webkit-text-size-adjust: 100%;
@@ -37,16 +39,18 @@ body {
 }
 /* Not pinned to the screen: Safari tints its top and bottom bars with the color of anything
    pinned to the edges, which made solid grey bands. Scrolling with the page lets the design show
-   under the clock and behind the address bar. 100lvh = the screen height with Safari's bars hidden. */
+   under the clock and behind the address bar.
+   It spans the whole page like the Figma frame, so the sky fades into brown behind the sheet as you scroll. */
 .backdrop {
-  position: absolute; top: 0; left: 0; right: 0; height: 100lvh; z-index: 0;
+  position: absolute; inset: 0; z-index: 0;
   background:
     /* top edge fades into one flat sky color, the same color Safari fills the strip under the clock with,
        so there is no line where Safari's strip meets the page */
     linear-gradient(180deg, #c6d6e4 0px, rgba(198,214,228,0) 90px),
-    radial-gradient(60% 22% at 50% 0%, rgba(216,232,246,.95), rgba(216,232,246,0) 100%),
-    radial-gradient(45% 18% at 15% 4%, rgba(207,226,244,.9), rgba(207,226,244,0) 100%),
-    linear-gradient(180deg, #a8b5c2 0%, #878e95 32%, #78756f 52%, #a8a6a1 76%, #d1cfcc 100%);
+    /* values copied from the Figma mockup frame's fills */
+    radial-gradient(31.25% 12.5% at 0% 0%, rgba(216,232,246,.95), rgba(216,232,246,0) 100%),
+    radial-gradient(31.25% 12.5% at 100% 0%, rgba(207,226,244,.9), rgba(207,226,244,0) 100%),
+    linear-gradient(180deg, #a8b5c2 0%, #878e95 30%, #787570 58%, #a8a6a1 82%, #d1cfcc 100%);
 }
 .page { position: relative; z-index: 1; max-width: 430px; margin: 0 auto; }
 
@@ -63,7 +67,7 @@ body {
   font: 400 13px/18px var(--text); color: #000; transition: color .18s, background .18s;
   border: 0; cursor: default;
 }
-.menubar .logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%) scale(.8); }
+.menubar .logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); }
 .menubar .logo circle { fill: #000; transition: fill .18s; }
 .menubar.on-dark .pill { color: var(--app-text); background: rgba(255,255,255,.14); }
 .menubar.on-dark .logo circle { fill: var(--app-text); }
@@ -78,10 +82,12 @@ body {
   border-radius: 40px; /* rounded at the bottom too, so the glow ends in curves instead of being cut off */
   background: linear-gradient(180deg, rgba(92,97,105,.72), rgba(92,97,105,.86));
   backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
-  border: 1px solid var(--app-glass-stroke);
+  /* outline drawn as an inside shadow under the glow (like Figma's inside stroke), not a CSS border:
+     a border sat outside the glow and showed as a thin dark grey ring */
   box-shadow:
     inset 0 0 30px rgba(var(--glow), calc(.6 * var(--glow-o))),
-    inset 0 0 8px rgba(var(--glow), calc(.75 * var(--glow-o)));
+    inset 0 0 8px rgba(var(--glow), calc(.75 * var(--glow-o))),
+    inset 0 0 0 1px var(--app-glass-stroke);
   display: flex; flex-direction: column; gap: 28px;
   overflow: hidden;
   min-height: calc(100vh - 84px);
@@ -201,7 +207,7 @@ body {
 
 <header class="menubar" id="menubar">
   <span class="pill">Beaches</span>
-  <svg class="logo" id="logo" width="28" height="33" viewBox="0 0 28 33" role="img" aria-label="Current"></svg>
+  <svg class="logo" id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" role="img" aria-label="Current"></svg>
   <span class="pill">About</span>
 </header>
 
@@ -645,13 +651,10 @@ body {
   addEventListener('scroll', tone, { passive: true });
   tone();
 
-  // ---------- logo: water drop drawn in 14 dots ----------
+  // ---------- logo: water drop in 14 dots, positions copied from the Figma Logo component ----------
   (() => {
-    let out = '';
-    for (let i = 0; i < 14; i++) {
-      const t = (i / 14) * Math.PI * 2;
-      out += `<circle cx="${(14 + 11.5 * Math.sin(t) * Math.sin(t / 2)).toFixed(2)}" cy="${(16.5 - 14.5 * Math.cos(t)).toFixed(2)}" r="1.7"/>`;
-    }
+    const DOTS = [[14.00, 1.84], [17.90, 6.06], [21.26, 10.52], [23.84, 15.34], [25.08, 20.90], [23.63, 26.10], [19.40, 29.54], [13.77, 30.64], [8.40, 29.46], [4.26, 25.93], [2.92, 20.69], [4.26, 15.11], [6.88, 10.31], [10.24, 5.90]];
+    const out = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84"/>`).join('');
     $('logo').innerHTML = out;
   })();
 
@@ -683,6 +686,10 @@ body {
   const edgeColor = () => { document.body.style.backgroundColor = window.scrollY < 40 ? SKY : SAND; };
   edgeColor();
   window.addEventListener('scroll', edgeColor, { passive: true });
+
+  // ---------- no pinch zoom ----------
+  // iOS Safari ignores user-scalable=no, so stop its pinch gesture directly (feels like an app).
+  ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
 </script>
 </body>
 </html>
