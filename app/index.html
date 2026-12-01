@@ -29,14 +29,17 @@
 html, body { margin: 0; }
 body {
   min-height: 100vh;
-  background: #878e95;
+  background: #d1cfcc; /* the backdrop's last color, so the page continues it below the first screen */
   color: var(--app-text);
   font-family: var(--text);
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
+/* Not pinned to the screen: Safari tints its top and bottom bars with the color of anything
+   pinned to the edges, which made solid grey bands. Scrolling with the page lets the design show
+   under the clock and behind the address bar. 100lvh = the screen height with Safari's bars hidden. */
 .backdrop {
-  position: fixed; inset: 0; z-index: 0;
+  position: absolute; top: 0; left: 0; right: 0; height: 100lvh; z-index: 0;
   background:
     radial-gradient(60% 22% at 50% 0%, rgba(216,232,246,.95), rgba(216,232,246,0) 100%),
     radial-gradient(45% 18% at 15% 4%, rgba(207,226,244,.9), rgba(207,226,244,0) 100%),
