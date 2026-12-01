@@ -14,3 +14,7 @@ Thumbs.db
 
 # Backups
 *.bak
+
+# Beacon 3D print and CAD files: kept locally, not tracked
+beacon/3[dD]-print*/
+*.3dm
