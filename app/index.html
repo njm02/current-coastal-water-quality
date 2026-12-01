@@ -246,26 +246,28 @@ body {
       </section>
 
       <div class="mono report-label" data-reveal id="t-report">Today’s report</div>
-      <section class="tiles" data-reveal aria-labelledby="t-report">
-        <article class="tile glass">
+      <!-- each tile fades itself, not this wrapper: glass inside a fading parent can't blur the page
+           behind, so the tiles looked lighter while fading and jumped darker when the fade finished -->
+      <section class="tiles" aria-labelledby="t-report">
+        <article class="tile glass" data-reveal>
           <div class="head"><span class="mono">Rainfall</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
           <div class="value"><span class="num">1.2</span><span class="unit">in</span></div>
           <div class="spacer"></div>
           <p class="desc dim">Rain and runoff are <b>making the water quality worse.</b></p>
         </article>
-        <article class="tile glass">
+        <article class="tile glass" data-reveal>
           <div class="head"><span class="mono">Storm drains</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
           <div class="value"><span class="num">High</span></div>
           <div class="spacer"></div>
           <p class="desc dim"><b>Drains empty runoff</b> straight into this beach.</p>
         </article>
-        <article class="tile glass">
+        <article class="tile glass" data-reveal>
           <div class="head"><span class="mono">Sunlight</span><span class="bubble" role="img" aria-label="Makes water quality better"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
           <div class="value"><span class="num">8</span><span class="unit">UV</span></div>
           <div class="spacer"></div>
           <p class="desc dim">Strong UV <b>breaks down bacteria</b> near the surface.</p>
         </article>
-        <article class="tile glass">
+        <article class="tile glass" data-reveal>
           <div class="head"><span class="mono">High tide</span><span class="bubble" role="img" aria-label="Minimal effect"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6H9.5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round"/></svg></span></div>
           <div class="value"><span class="num">3.2</span><span class="unit">ft</span></div>
           <div class="spacer"></div>
