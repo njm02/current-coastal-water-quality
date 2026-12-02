@@ -72,6 +72,9 @@ body {
 .menubar .logo circle { fill: #000; transition: fill .18s; }
 .menubar.on-dark .pill { color: var(--app-text); background: rgba(255,255,255,.14); }
 .menubar.on-dark .logo circle { fill: var(--app-text); }
+/* pull to refresh: the logo stretches downward from its top edge, and follows the finger with no color delay */
+.menubar .logo { transform-origin: 50% 0; }
+.menubar .logo.pulling circle { transition: none; }
 
 /* glass sheet */
 .sheet {
@@ -132,6 +135,7 @@ body {
 .kv .k { color: var(--app-text-2); }
 .arrow { flex: none; display: block; }
 
+.card.advisories { gap: 8px; } /* title and status line sit closer than on other cards (14px), so this short card is less tall */
 .advisory { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .advisory .adot { width: 8px; height: 8px; border-radius: 50%; background: rgba(245,245,247,.7); flex: none; }
 .advisory .main { font: 500 15px/20px var(--text); }
@@ -150,15 +154,21 @@ body {
 .value .num { font: 300 34px/40px var(--text); }
 .value .unit { font: 400 14px/18px var(--text); color: var(--app-text-2); }
 .tile .spacer { flex: 1; }
-.tile .desc { font: 400 13px/18px var(--text); margin: 0; }
+.tile .desc { font: 400 12px/16px var(--text); margin: 0; } /* was 13px/18px */
 
 .reading { display: flex; align-items: flex-end; gap: 10px; }
 .reading .num { font: 300 44px/48px var(--text); font-variant-numeric: tabular-nums; }
 .reading .units { padding-bottom: 6px; font: 400 13px/17px var(--text); }
 .reading .units div:first-child { color: var(--app-text-2); }
-.line { position: relative; height: 18px; }
-.line::before { content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 1px; background: rgba(245,245,247,.3); }
-.line svg { position: absolute; top: 4px; transform: translateX(-5px); }
+.line { position: relative; height: 20px; }
+/* the line: brightest in the middle, fading toward both ends; ::after is a blurred copy behind it for a soft glow */
+.line::before, .line::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 1px;
+  background: linear-gradient(90deg, rgba(245,245,247,.12), rgba(245,245,247,.65) 50%, rgba(245,245,247,.12));
+}
+.line::after { top: 12px; height: 3px; filter: blur(3px); opacity: .8; }
+/* marker: tall rounded triangle sitting on the line, which crosses it a little below its middle (line at 13px, triangle 6–19px) */
+.line svg { position: absolute; z-index: 1; top: 6px; transform: translateX(-6px); overflow: visible; }
 .sentence { font: 400 14px/19px var(--text); margin: 0; }
 
 .beachrow { display: flex; align-items: center; gap: 12px; }
@@ -215,7 +225,7 @@ body {
 <main class="page">
   <div class="sheet" id="sheet">
     <div class="daterow" data-head>
-      <div class="left"><span class="sq"></span><span class="mono">11.20.26</span></div>
+      <div class="left"><span class="sq"></span><span class="mono">11.30.26</span></div>
       <span class="mono">LA County</span>
     </div>
     <div class="beach-block" data-head>
@@ -235,14 +245,14 @@ body {
       <div class="message">
         <div class="reason" data-reveal>Bacteria elevated after rain.</div>
         <div class="advice" data-reveal>Wait 24–48 hours before swimming.</div>
-        <div class="updated" data-reveal>Updated 9:20 AM · Nov 15</div>
+        <div class="updated" data-reveal>Updated 9:20 AM · Nov 30</div>
       </div>
     </section>
 
     <div class="cards">
-      <section class="card glass" data-reveal aria-labelledby="t-adv">
+      <section class="card glass advisories" data-reveal aria-labelledby="t-adv">
         <div class="card-title"><h2 class="mono" id="t-adv" style="margin:0;font-weight:400">Official advisories</h2></div>
-        <div class="advisory"><span class="adot"></span><span class="main">No active advisories</span><span class="when dim">· checked 9:00 AM</span></div>
+        <div class="advisory"><span class="adot"></span><span class="main">No active advisories</span><span class="when dim">checked 9:00 AM</span></div>
       </section>
 
       <div class="mono report-label" data-reveal id="t-report">Today’s report</div>
@@ -250,20 +260,20 @@ body {
            behind, so the tiles looked lighter while fading and jumped darker when the fade finished -->
       <section class="tiles" aria-labelledby="t-report">
         <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono">Rainfall</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-          <div class="value"><span class="num">1.2</span><span class="unit">in</span></div>
+          <div class="head"><span class="mono"><span style="text-transform:none">72h</span> Rainfall</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <div class="value"><span class="num">1.2″</span></div>
           <div class="spacer"></div>
-          <p class="desc dim">Rain and runoff are <b>making the water quality worse.</b></p>
+          <p class="desc dim">Recent <b>rain and runoff</b> are making the <b>water quality worse.</b></p>
         </article>
         <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono">Storm drains</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-          <div class="value"><span class="num">High</span></div>
+          <div class="head"><span class="mono">Waves</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <div class="value"><span class="num">4-5</span><span class="unit">ft</span></div>
           <div class="spacer"></div>
-          <p class="desc dim"><b>Drains empty runoff</b> straight into this beach.</p>
+          <p class="desc dim">Bigger waves can <b>stir up bacteria</b> from the sand.</p>
         </article>
         <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono">Sunlight</span><span class="bubble" role="img" aria-label="Makes water quality better"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-          <div class="value"><span class="num">8</span><span class="unit">UV</span></div>
+          <div class="head"><span class="mono">UV Index</span><span class="bubble" role="img" aria-label="Makes water quality better"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+          <div class="value"><span class="num">7</span><span class="unit">High</span></div>
           <div class="spacer"></div>
           <p class="desc dim">Strong UV <b>breaks down bacteria</b> near the surface.</p>
         </article>
@@ -282,7 +292,7 @@ body {
           <div class="units"><div>MPN/100 mL</div><div class="dim">Enterococci</div></div>
         </div>
         <div class="line" role="img" aria-label="Reading of 110 on a scale from 0 to 200">
-          <svg width="10" height="8" viewBox="0 0 10 8" style="left:55%"><path d="M0 0H10L5 8Z" fill="#f5f5f7"/></svg>
+          <svg width="12" height="13" viewBox="0 0 12 13" style="left:55%"><path d="M1.2 1.2H10.8L6 11.8Z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="2.4" stroke-linejoin="round"/></svg>
         </div>
         <p class="sentence dim">Slightly above the safe limit of 104.</p>
         <div class="hair"></div>
@@ -291,7 +301,7 @@ body {
 
       <section class="card glass" data-reveal aria-labelledby="t-cond">
         <div class="card-title"><h2 class="mono" id="t-cond" style="margin:0;font-weight:400">Conditions</h2></div>
-        <div class="kv"><span class="k">Waves</span><span>2–3 ft</span></div>
+        <div class="kv"><span class="k">Wind</span><span>12 mph NE</span></div>
         <div class="hair"></div>
         <div class="kv"><span class="k">Water temperature</span><span>61°F</span></div>
         <div class="hair"></div>
@@ -329,7 +339,7 @@ body {
         </div>
         <div class="chart">
           <div class="dots" id="dots" role="img"></div>
-          <div class="axis"><span id="axisStart">OCT 31</span><span>TODAY</span></div>
+          <div class="axis"><span id="axisStart">NOV 1</span><span>TODAY</span></div>
         </div>
         <div class="legend dim">
           <span><i class="l-match"></i>Matched lab</span>
@@ -341,7 +351,7 @@ body {
 
       <section class="card glass" data-reveal aria-labelledby="t-src">
         <div class="card-title"><h2 class="mono" id="t-src" style="margin:0;font-weight:400">Sources</h2></div>
-        <p class="sentence dim">Water quality predictions use rain, storm drain flow, tides, sunlight and recent lab tests. A prediction is an estimate, not a lab result.</p>
+        <p class="sentence dim">Water quality predictions use rain, waves, tides, sunlight and recent lab tests. A prediction is an estimate, not a lab result.</p>
         <div class="hair"></div>
         <div class="linkrow"><span class="k">Lab testing</span><span class="v dim">LA County Public Health</span><svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg></div>
         <div class="hair"></div>
@@ -705,8 +715,95 @@ body {
     $('logo').innerHTML = out;
   })();
 
+  // ---------- pull to refresh: pull down at the top of the page ----------
+  // While pulling: the page follows the finger with resistance, the logo stretches down a little
+  // and fades from black to a lighter grey. Let go past the trigger point and one white dot steps
+  // around the logo's 14 dots clockwise, one full round. Then the page slides back up and
+  // the logo fades back to black. No live data yet, so refreshData() is empty for now.
+  // Works with a finger on a phone, and with click-and-drag on a computer for testing.
+  const PULL_MAX = 140;                      // the page never moves further than this (px)
+  const PULL_TRIGGER = 64;                   // page offset that counts as "pulled far enough"
+  const PULL_HOLD = 36;                      // where the page waits while the dot goes round
+  const STRETCH_Y = .22, SQUEEZE_X = .06;    // logo stretch at the trigger point (22% taller, 6% narrower)
+  const LIGHT = [110, 118, 126];             // logo color at the trigger point (was 140, 150, 160: too pale for the white dot to show)
+  const STEP_MS = 45;                        // time the white dot spends on each logo dot (was 70); 15 steps ≈ 0.7 s per round
+  const page = document.querySelector('.page');
+  const logo = $('logo'), logoDots = [...logo.querySelectorAll('circle')];
+  // dot 0 is the top of the drop and the list runs clockwise: top, right side, bottom, left side, top
+  const ROUND = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0];
+  let pullState = 'idle', pullOff = 0, startY = null, tween = 0;
+
+  // offset: how far the page is moved; tint: 0 black → 1 light; stretch: 0 normal → 1 full stretch; lit: dot shown white
+  function paintPull(offset, tint, stretch, lit = -1) {
+    page.style.transform = offset > .5 ? `translateY(${offset}px)` : '';
+    const s = reduce ? 0 : stretch;
+    logo.style.transform = `translate(-50%,-50%) scale(${1 - SQUEEZE_X * s}, ${1 + STRETCH_Y * s})`;
+    const c = mix([0, 0, 0], LIGHT, tint);
+    logoDots.forEach((el, i) => { el.style.fill = i === lit ? '#fff' : `rgb(${c})`; });
+  }
+  function resetPull() {
+    page.style.transform = ''; logo.style.transform = '';
+    logoDots.forEach(el => { el.style.fill = ''; });
+    logo.classList.remove('pulling');
+    document.body.style.userSelect = '';
+    pullState = 'idle'; pullOff = 0;
+  }
+  function animatePull(ms, frame, done) {
+    cancelAnimationFrame(tween);
+    const t0 = performance.now();
+    tween = requestAnimationFrame(function step(now) {
+      const t = clamp((now - t0) / ms);
+      frame(t);
+      if (t < 1) tween = requestAnimationFrame(step); else if (done) done();
+    });
+  }
+  function refreshData() { /* placeholder data: nothing to fetch yet */ }
+
+  function pullStart(y) { if (pullState === 'idle' && window.scrollY <= 0) startY = y; }
+  function pullMove(y) {   // returns true when this move belongs to the pull, so the page shouldn't scroll
+    if (startY === null) return false;
+    const dy = y - startY;
+    if (pullState === 'idle') {
+      if (dy < 0) { startY = null; return false; }   // moving up: a normal scroll
+      if (dy === 0) return false;
+      pullState = 'pulling'; logo.classList.add('pulling'); document.body.style.userSelect = 'none';
+    }
+    if (pullState !== 'pulling') return false;
+    pullOff = PULL_MAX * (1 - Math.exp(-Math.max(0, dy) / (PULL_MAX * 2)));   // resistance: harder to pull the further it goes
+    const k = clamp(pullOff / PULL_TRIGGER);
+    paintPull(pullOff, k, k);
+    return true;
+  }
+  function pullEnd() {
+    startY = null;
+    if (pullState !== 'pulling') return;
+    const off0 = pullOff, k0 = clamp(off0 / PULL_TRIGGER);
+    if (off0 < PULL_TRIGGER) {   // not far enough: everything springs back
+      pullState = 'settling';
+      animatePull(300, t => { const e = 1 - eOutCubic(t); paintPull(off0 * e, k0 * e, k0 * e); }, resetPull);
+      return;
+    }
+    pullState = 'refreshing';
+    // 1. page eases to the hold spot, logo un-stretches but stays light
+    animatePull(250, t => { const e = eOutCubic(t); paintPull(lerp(off0, PULL_HOLD, e), 1, 1 - e); }, () => {
+      // 2. one white dot, one round, clockwise
+      animatePull(ROUND.length * STEP_MS, t => paintPull(PULL_HOLD, 1, 0, ROUND[Math.min(ROUND.length - 1, Math.floor(t * ROUND.length))]), () => {
+        refreshData();
+        // 3. page slides back up and the logo fades back to black
+        animatePull(450, t => { const e = eOutCubic(t); paintPull(PULL_HOLD * (1 - e), 1 - e, 0); }, resetPull);
+      });
+    });
+  }
+  addEventListener('touchstart', e => { if (e.touches.length === 1) pullStart(e.touches[0].clientY); }, { passive: true });
+  addEventListener('touchmove', e => { if (pullMove(e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+  addEventListener('touchend', pullEnd);
+  addEventListener('touchcancel', pullEnd);
+  addEventListener('mousedown', e => { if (e.button === 0) pullStart(e.clientY); });
+  addEventListener('mousemove', e => { if (pullMove(e.clientY)) { e.preventDefault(); getSelection().removeAllRanges(); } });
+  addEventListener('mouseup', pullEnd);
+
   // ---------- history: filled = prediction matched the lab test, hollow = didn't, tiny = no lab test ----------
-  const LAB_DAYS = [1, 4, 8, 12, 15, 19, 22, 26, 29], MISS = [12];  // day index 0 = Oct 31, 29 = today
+  const LAB_DAYS = [0, 3, 7, 11, 14, 18, 21, 25], MISS = [11];  // day index 0 = Nov 1, 29 = today (Nov 30); last test Nov 26, same as the lab card
   function drawHistory(range) {
     const first = 30 - range, dots = $('dots');
     let html = '', tests = 0, hits = 0;
@@ -716,7 +813,7 @@ body {
     }
     dots.innerHTML = html;
     dots.setAttribute('aria-label', `Last ${range} days: ${tests} lab tests, prediction matched ${hits}`);
-    $('axisStart').textContent = range === 30 ? 'OCT 31' : 'NOV 23';
+    $('axisStart').textContent = range === 30 ? 'NOV 1' : 'NOV 24';
     $('histSummary').innerHTML = `Current matched the lab result on <span class="bright">${hits} of ${tests}</span> test days.`;
     document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.range === range)));
   }
