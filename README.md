@@ -97,6 +97,7 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 **Source and version:**
 
+- Live site (open on a phone): https://njm02.github.io/current-coastal-water-quality/app/
 - Phone prototype for testing: [app/index.html](app/index.html), version of Nov 30, 2026. It plays the opening animation, then shows the full Caution report (advisories, today's report, latest lab sample, conditions, nearby beaches, history and sources). Placeholder data only.
 - Animation prototype with controls: [opening-animation.html](app/opening-animation.html), version of Nov 23, 2026.
 - First version for comparison: [first-animation.html](app/first-animation.html).
@@ -105,7 +106,7 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 ### Run or inspect
 
-- Phone prototype: open `app/index.html` on a phone (once it is hosted, scan its QR code). The animation plays once when the page opens; reload to see it again. On a computer, double-click the file, then narrow the window to phone width.
+- Phone prototype: open the live site on a phone at https://njm02.github.io/current-coastal-water-quality/app/, or scan [docs/prototype-qr.png](docs/prototype-qr.png) (hosted on GitHub Pages; it updates a minute or so after each push to `main`). The animation plays once when the page opens; reload to see it again. On a computer, open the same link or double-click `app/index.html`, then narrow the window to phone width.
 - Download `opening-animation.html` (open the file on GitHub, then use the download button) and double-click it to open it in Chrome or Safari. Nothing to install; it needs internet only for fonts.
 - Use **Current reading**, **Data arrives after** and **Playback** to replay each state. Drag the timeline to step through frames.
 - `first-animation.html` opens the same way, for comparison.
