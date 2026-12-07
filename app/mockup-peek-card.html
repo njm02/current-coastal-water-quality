@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a26">
+<title>Mockup · Beach card, what replaces the lab reading</title>
+<!-- Design mockup (Dec 7, 2026): four ways to fill the beach card on the map without the Enterococci lab number,
+     which only arrives every few days and is never current. Each strip is the map page with the card open on Dockweiler.
+     All values are placeholders. Rain (1.2″) and the lab date (Nov 26 · 4 days ago) match the report's Caution example. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  color-scheme: dark;
+  --text: "Geist", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --app-text: #f5f5f7; --app-text-2: rgba(255,255,255,.85); --app-dim: rgba(245,245,247,.55);
+  --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;
+  --frost: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.07));
+  --frost-stroke: rgba(255,255,255,.16); --frost-blur: blur(22px) saturate(1.5);
+  --edge: #0a1a26;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--edge); color: var(--app-text); font-family: var(--text); padding: 16px 0 40px;
+  -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+h1 { font: 300 22px/28px var(--text); margin: 0 20px 4px; }
+.intro { font: 400 13px/18px var(--text); color: var(--app-dim); margin: 0 20px 14px; }
+.mono { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
+.dim { color: var(--app-dim); }
+
+/* controls: switch every card's status, and how the gauge appears */
+.controls { position: sticky; top: 0; z-index: 900; padding: 10px 20px; background: rgba(10,26,38,.92);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.seg { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.seg .k { font: 400 10px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-dim); width: 54px; }
+.seg button { height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.1); font: 400 12px/16px var(--text); }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,.62); color: #0a1a26; font-weight: 500; }
+
+.opt { margin: 0 0 26px; }
+.label { display: flex; flex-direction: column; gap: 2px; margin: 0 20px 8px; }
+.label b { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.label span { font: 400 13px/18px var(--text); color: var(--app-dim); }
+
+/* one strip: part of the map page with the card open */
+.strip { position: relative; height: 360px; max-width: 430px; margin: 0 auto; overflow: hidden; }
+.strip .map { position: absolute; inset: 0; background: var(--edge); }
+.strip .map .leaflet-tile-pane { filter: saturate(.9) brightness(.8) contrast(1.08); }
+
+/* marker: same as the map page */
+.pin { --c: var(--nodata); position: absolute; z-index: 500; left: 330px; top: 150px; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; transform: translate(-50%,-50%) scale(1.35);
+  background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.22)); border: 1px solid rgba(255,255,255,.28);
+  backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4); box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+.pin i { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c), 0 0 16px var(--c); }
+.pin.s-nodata i { background: none; border: 2px solid var(--c); box-shadow: none; width: 11px; height: 11px; }
+.pin.s-good { --c: var(--good); } .pin.s-caution { --c: var(--caution); } .pin.s-poor { --c: var(--poor); }
+
+/* the card: shell copied from the map page */
+.frost { background: var(--frost); border: 1px solid var(--frost-stroke); backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur); }
+.peek { position: absolute; z-index: 650; left: 70px; top: 24px; width: 232px; border-radius: 26px; padding: 14px 14px 12px;
+  display: flex; flex-direction: column; gap: 12px; transform-origin: 100% 0; }
+.peek.open { animation: open .3s cubic-bezier(.2,.8,.2,1); }
+@keyframes open { from { opacity: 0; transform: scale(.94); } }
+.peek .head { display: flex; align-items: flex-start; gap: 8px; padding: 2px 4px 0; }
+.peek .head .t { flex: 1; min-width: 0; }
+.peek .name { font: 300 17px/22px var(--text); }
+.peek .sub { font: 300 12px/16px var(--text); color: var(--app-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek .go { width: 28px; height: 28px; display: grid; place-items: center; margin: -3px -4px 0 0; }
+.peek .inner { border-radius: 18px; padding: 12px 12px 10px; background: rgba(0,0,0,.42); display: flex; flex-direction: column; gap: 8px; }
+.peek .note { font: 300 12px/16px var(--text); color: var(--app-text-2); padding: 0 4px; }
+.spill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.12); align-self: flex-start; }
+.spill .sdot { width: 7px; height: 7px; border-radius: 50%; }
+.spill .sdot.hollow { background: none !important; border: 1.5px solid var(--nodata); }
+.spill .mono { color: var(--app-text); font-size: 10px; }
+
+/* the mini horseshoe: the report's hero gauge, scaled down. Drawn on a canvas, word on top */
+.gauge { position: relative; margin: 0 auto; }
+.gauge canvas { position: absolute; left: 0; top: 0; }
+.gauge .glabel { position: absolute; left: 0; right: 0; text-align: center; font: 400 8px/10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
+.gauge .gword { position: absolute; left: 0; right: 0; display: flex; justify-content: center; color: var(--app-text); }
+.gauge .gword svg { display: block; overflow: visible; }
+.gauge.nd .gword { color: var(--app-dim); }
+
+/* A: big mini-gauge, reason under it */
+.a .inner { align-items: center; padding-top: 14px; }
+.a .reason { font: 400 14px/19px var(--text); text-align: center; }
+/* B: status and words only */
+.b .reason { font: 400 15px/20px var(--text); }
+.b .advice { font: 500 13px/17px var(--text); color: var(--app-text-2); }
+/* C: status, reason, two facts behind it */
+.c .reason { font: 400 14px/19px var(--text); }
+.c .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
+.c .fact { border-radius: 12px; background: rgba(255,255,255,.07); padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; }
+.c .fact .mono { font-size: 9px; line-height: 12px; color: var(--app-dim); }
+.c .fact .v { font: 300 15px/19px var(--text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.c .fact .s { font: 300 11px/14px var(--text); color: var(--app-dim); }
+/* D: small gauge beside the reason */
+.d .inner { flex-direction: row; align-items: center; gap: 10px; padding: 10px 12px 10px 8px; }
+.d .gauge { margin: 0; flex: none; }
+.d .reason { font: 400 14px/19px var(--text); }
+/* E (Dec 7): D + B. A small gauge with no word, centred in its panel; the status bubble and a short reason beside it; no advice line */
+.e .inner { flex-direction: row; align-items: center; gap: 12px; padding: 12px; }
+.e .gauge { margin: 0; flex: none; }
+.e .side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.e .reason { font: 300 12px/16px var(--text); color: var(--app-text-2); padding-left: 2px; }
+</style>
+</head>
+<body>
+<h1>Beach card options</h1>
+<p class="intro">What the card shows instead of the lab reading. Switch the status to see each card in every state, and replay to see it open. Placeholder values only.</p>
+
+<div class="controls">
+  <div class="seg" id="segS"><span class="k">Status</span>
+    <button data-s="good" aria-pressed="false">Good</button><button data-s="caution" aria-pressed="true">Caution</button><button data-s="poor" aria-pressed="false">Poor</button><button data-s="nodata" aria-pressed="false">No data</button></div>
+  <div class="seg" id="segM"><span class="k">Gauge</span>
+    <button data-m="anim" aria-pressed="true">Fills on open</button><button data-m="still" aria-pressed="false">Already full</button><button id="replay">Replay ↺</button></div>
+</div>
+
+<div id="opts"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const OPTIONS_ALL = [
+  ['e', 'E · D + B mix', 'Small gauge, status bubble and a short reason beside it, no advice line'],
+  ['a', 'A · Mini horseshoe', 'The report\'s gauge, scaled down, with the reason under it'],
+  ['b', 'B · Status and reason', 'No graphic: status, why, what to do'],
+  ['c', 'C · What\'s behind it', 'Status and reason, plus rain and the age of the last lab test'],
+  ['d', 'D · Small gauge + reason', 'A smaller gauge beside the reason, advice below'],
+];
+// A and C were ruled out on Dec 7 (too big, too much detail for a quick look); kept in the code, not shown
+const OPTIONS = OPTIONS_ALL.filter(([k]) => 'ebd'.includes(k));
+// PLACEHOLDER content per status. Caution matches the report (rain 1.2″, lab test Nov 26 · 4 days ago).
+const S = {
+  good:    { word: 'Good',    target: .86, reason: 'Clean water, dry week.',         advice: 'Safe for swimming and surfing.',            rain: '0.0″', rainS: 'Dry week', lab: '1 day ago',   labS: 'Nov 29 · Good' },
+  caution: { word: 'Caution', target: .55, reason: 'Bacteria elevated after rain.',           advice: 'Avoid swallowing water. Rinse off after.', rain: '1.2″', rainS: 'Raises bacteria', lab: '4 days ago',  labS: 'Nov 26 · High' },
+  poor:    { word: 'Poor',    target: .16, reason: 'Runoff after heavy rain.',    advice: 'Stay out of the water today.',             rain: '2.1″', rainS: 'Raises bacteria', lab: '2 days ago',  labS: 'Nov 28 · High' },
+  nodata:  { word: 'No data', target: 0,   reason: 'No recent sample.',           advice: 'Check the lifeguard tower before going in.', rain: '—', rainS: 'No reading',  lab: '18 days ago', labS: 'Nov 12' },
+};
+const WORD = { good: 'Good', caution: 'Caution', poor: 'Poor', nodata: 'No data' };
+let status = 'caution', mode = 'anim';
+
+// ---------- the horseshoe: same geometry as the report's hero, scaled by k ----------
+const RED = [255, 69, 58], YEL = [255, 214, 10], GRN = [48, 209, 88], WHITE = [245, 245, 247];
+const RING_STEP = 360 / 46;
+const A0 = 270 - (RING_STEP / 2 + 17 * RING_STEP), SPAN = 2 * (RING_STEP / 2 + 17 * RING_STEP);
+const STOPS = [[0, RED], [.12, RED], [.40, YEL], [.58, YEL], [.82, GRN], [1, GRN]];
+const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const ang = p => (A0 + SPAN * p) * Math.PI / 180;
+// hero box is 328 × 272 with the ring centre at (164, 159), radius 130, stroke 18, knob 13
+function gaugeHTML(k, label, tight) {
+  const w = (tight ? 278 : 328) * k, h = (tight ? 243 : 250) * k;
+  return `<div class="gauge" style="width:${w}px;height:${h}px" data-k="${k}"${tight ? ' data-tight' : ''}>
+    <canvas></canvas>
+    ${label ? `<div class="glabel" style="top:${113 * k - 2}px">Water quality</div>` : ''}
+    <div class="gword" style="top:${(label ? 138 : 140) * k}px"></div></div>`;
+}
+function drawGauge(g, f, s) {
+  const k = +g.dataset.k, tight = 'tight' in g.dataset, pad = 16, dpr = devicePixelRatio || 1;
+  const W = (tight ? 278 : 328) * k + pad * 2, H = (tight ? 243 : 250) * k + pad * 2;
+  const cv = g.querySelector('canvas');
+  if (cv.width !== Math.round(W * dpr)) {
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.style.left = -pad + 'px'; cv.style.top = -pad + 'px';
+  }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const CX = pad + (tight ? 139 : 164) * k, CY = pad + (tight ? 139 : 159) * k, R = 130 * k, SW = Math.max(18 * k, 4);
+  const conic = () => {
+    const gr = ctx.createConicGradient(ang(0), CX, CY);
+    for (const [p, c] of STOPS) gr.addColorStop(p * SPAN / 360, rgba(c, 1));
+    gr.addColorStop(SPAN / 360 + .04, rgba(GRN, 1)); gr.addColorStop(.97, rgba(RED, 1)); gr.addColorStop(1, rgba(RED, 1));
+    return gr;
+  };
+  const arc = (p0, p1, style, alpha) => {
+    if (p1 - p0 < .001) return;
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = SW; ctx.lineCap = 'round'; ctx.strokeStyle = style;
+    ctx.beginPath(); ctx.arc(CX, CY, R, ang(p0), ang(p1)); ctx.stroke(); ctx.restore();
+  };
+  if (s === 'nodata') { arc(0, 1, rgba(WHITE, 1), .14); return; }   // no data: the empty track only, never a colour
+  arc(0, 1, conic(), .14);
+  arc(0, f, conic(), 1);
+  const x = CX + R * Math.cos(ang(f)), y = CY + R * Math.sin(ang(f));
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 6 * k + 2; ctx.shadowOffsetY = 1;
+  ctx.fillStyle = rgba(WHITE, 1); ctx.beginPath(); ctx.arc(x, y, Math.max(13 * k, 3.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+
+// ---------- status word in round dots, like the beacon (same glyphs as the report) ----------
+const GLYPHS = {
+  A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'], C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+  D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'], G: ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+  I: ['###','.#.','.#.','.#.','.#.','.#.','###'], N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+  O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'], P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+  R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'], T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+  U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'], ' ': ['...','...','...','...','...','...','...'],
+};
+function matrixSVG(text, pitch) {
+  const r = pitch * .39; let c0 = 0, dots = '';
+  const chars = [...text.toUpperCase()];
+  chars.forEach((ch, i) => {
+    const g = GLYPHS[ch] || GLYPHS[' '], x0 = c0;
+    g.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '#') dots += `<circle cx="${(r + (x0 + x) * pitch).toFixed(2)}" cy="${(r + y * pitch).toFixed(2)}" r="${r.toFixed(2)}"/>`;
+    }));
+    c0 += g[0].length + (i < chars.length - 1 ? 1 : 0);
+  });
+  const w = (c0 - 1) * pitch + r * 2, h = 6 * pitch + r * 2;
+  return `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" fill="currentColor" role="img" aria-label="${text}">${dots}</svg>`;
+}
+
+const pill = s => `<span class="sdot${s === 'nodata' ? ' hollow' : ''}" style="background:var(--${s})"></span><span class="mono">${WORD[s]}</span>`;
+const arrow = `<a class="go" href="#" aria-label="Open full report"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="#f5f5f7" stroke-width="1.5" aria-hidden="true"><path d="M2 12L12 2M4.5 2H12v7.5"/></svg></a>`;
+
+// ---------- the four cards ----------
+function card(k, s) {
+  const d = S[s];
+  const head = `<div class="head"><div class="t"><div class="name">Dockweiler</div><div class="sub">Your beacon · Updated 9:20 AM</div></div>${arrow}</div>`;
+  if (k === 'a') return `${head}
+    <div class="inner">${gaugeHTML(.5, true)}<div class="reason">${d.reason}</div></div>
+    <div class="note">${d.advice}</div>`;
+  if (k === 'b') return `${head}
+    <div class="inner"><span class="spill">${pill(s)}</span><div class="reason">${d.reason}</div><div class="advice">${d.advice}</div></div>`;
+  if (k === 'c') return `${head}
+    <div class="inner"><span class="spill">${pill(s)}</span><div class="reason">${d.reason}</div>
+      <div class="facts">
+        <div class="fact"><span class="mono"><span style="text-transform:none">72h</span> Rain</span><span class="v">${d.rain}</span><span class="s">${d.rainS}</span></div>
+        <div class="fact"><span class="mono">Lab test</span><span class="v">${d.lab}</span><span class="s">${d.labS}</span></div>
+      </div></div>
+    <div class="note">${d.advice}</div>`;
+  if (k === 'e') return `${head}
+    <div class="inner">${gaugeHTML(.24, false, true)}<div class="side"><span class="spill">${pill(s)}</span><div class="reason">${d.reason}</div></div></div>`;
+  if (k === 'd') return `${head}
+    <div class="inner">${gaugeHTML(.31, false)}<div class="reason">${d.reason}</div></div>
+    <div class="note">${d.advice}</div>`;
+}
+
+$('opts').innerHTML = OPTIONS.map(([k, name, note]) => `
+  <section class="opt ${k}">
+    <div class="label"><b>${name}</b><span>${note}</span></div>
+    <div class="strip">
+      <div class="map" id="m-${k}"></div>
+      <div class="pin" id="pin-${k}"><i></i></div>
+      <div class="peek frost" id="card-${k}" role="dialog"></div>
+    </div>
+  </section>`).join('');
+
+// the same stretch of coast as the map page, with Dockweiler under the marker
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const DOCK = [33.9300, -118.4385];
+OPTIONS.forEach(([k]) => {
+  const m = L.map('m-' + k, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
+    doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false, zoomSnap: 0 });
+  L.tileLayer(TILES, { maxZoom: 18 }).addTo(m);
+  m.setView(DOCK, 13.6, { animate: false });
+  // move the map so Dockweiler sits under the marker (marker at x 330, y 150 in the strip)
+  const el = $('m-' + k), c = L.point(el.clientWidth / 2, el.clientHeight / 2);
+  m.panBy(L.point(c.x - 330, c.y - 150), { animate: false });
+});
+
+// ---------- render + gauge fill (the report's fill: ease-out over 380–900 ms depending on how far it goes) ----------
+let raf;
+function render() {
+  cancelAnimationFrame(raf);
+  const d = S[status];
+  OPTIONS.forEach(([k]) => {
+    $('pin-' + k).className = 'pin s-' + status;
+    const c = $('card-' + k);
+    c.innerHTML = card(k, status);
+    c.classList.remove('open'); void c.offsetWidth; c.classList.add('open');
+    c.querySelectorAll('.gauge').forEach(g => {
+      g.classList.toggle('nd', status === 'nodata');
+      const k2 = +g.dataset.k;
+      if (!('tight' in g.dataset)) g.querySelector('.gword').innerHTML = matrixSVG(d.word, k2 >= .4 ? 2.6 : 1.45);
+    });
+  });
+  const gauges = [...document.querySelectorAll('.gauge')];
+  if (mode === 'still' || status === 'nodata') { gauges.forEach(g => drawGauge(g, d.target, status)); return; }
+  const dur = 380 + 520 * d.target, t0 = performance.now() + 120;   // starts as the card finishes opening
+  (function frame(now) {
+    const u = Math.min(Math.max((now - t0) / dur, 0), 1);
+    gauges.forEach(g => drawGauge(g, d.target * (1 - (1 - u) * (1 - u)), status));
+    if (u < 1) raf = requestAnimationFrame(frame);
+  })(performance.now());
+}
+const press = (seg, btn) => seg.querySelectorAll('button[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', b === btn));
+$('segS').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; status = b.dataset.s; press($('segS'), b); render(); });
+$('segM').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m) { mode = b.dataset.m; press($('segM'), b); }
+  render();
+});
+(document.fonts ? document.fonts.ready : Promise.resolve()).then(render);
+</script>
+</body>
+</html>

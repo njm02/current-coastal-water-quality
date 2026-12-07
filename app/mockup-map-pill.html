@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mockup · Map button, current-page options</title>
+<!-- Design mockup (Dec 7, 2026): five ways to make the Map button read as the page you're on.
+     Each strip is the top of the map page over the real satellite map. Option A is what the map uses now. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root { --text: "Geist", "Helvetica Neue", Arial, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+  --app-text: #f5f5f7; --edge: #0a1a26; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--edge); color: var(--app-text); font-family: var(--text); padding: 16px 0 40px; }
+h1 { font: 300 22px/28px var(--text); margin: 0 20px 4px; }
+.intro { font: 400 13px/18px var(--text); color: rgba(245,245,247,.6); margin: 0 20px 18px; }
+.opt { margin: 0 0 22px; }
+.label { display: flex; gap: 10px; align-items: baseline; margin: 0 20px 8px; }
+.label b { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.label span { font: 400 13px/18px var(--text); color: rgba(245,245,247,.6); }
+
+/* one strip: the top 140px of the map page */
+.strip { position: relative; height: 140px; max-width: 430px; margin: 0 auto; overflow: hidden; }
+.strip .map { position: absolute; inset: 0; background: var(--edge); }
+.strip .map .leaflet-tile-pane { filter: saturate(.9) brightness(.8) contrast(1.08); }
+/* the same navy frosted fade the map page has at its top edge */
+.strip .frost { position: absolute; left: 0; right: 0; top: 0; height: 150px; z-index: 450; pointer-events: none;
+  background: linear-gradient(180deg, #0a1a26 0, rgba(10,26,38,.86) 18px, rgba(10,26,38,.68) 36px, rgba(10,26,38,.5) 54px, rgba(10,26,38,.33) 74px, rgba(10,26,38,.19) 94px, rgba(10,26,38,.08) 116px, rgba(10,26,38,.02) 136px, rgba(10,26,38,0) 150px);
+  backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
+          mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent); }
+
+/* menu bar, copied from the map page */
+.menubar { position: absolute; z-index: 600; left: 0; right: 0; top: 12px; height: 44px;
+  display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+.pill { height: 44px; padding: 0 18px; border-radius: 999px; display: flex; align-items: center;
+  background: rgba(255,255,255,.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  font: 400 13px/18px var(--text); color: var(--app-text); text-decoration: none; border: 1px solid transparent; }
+.logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: var(--app-text); }
+
+/* ---------- the five options for the Map button (the page you're on) ---------- */
+/* A · now: light frosted glass with a thin bright edge */
+.a .cur { background: rgba(255,255,255,.32); border-color: rgba(255,255,255,.35);
+  backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4); }
+/* B · one step lighter: more white in the glass, brighter edge, white text */
+.b .cur { background: rgba(255,255,255,.46); border-color: rgba(255,255,255,.6);
+  backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5); }
+/* C · two steps lighter: milky glass; text turns navy so it stays readable */
+.c .cur { background: rgba(255,255,255,.62); border-color: rgba(255,255,255,.8); color: #0a1a26; font-weight: 500;
+  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); }
+/* D · frosted near-white: the map barely shows through, navy text */
+.d .cur { background: rgba(255,255,255,.80); border-color: rgba(255,255,255,.9); color: #0a1a26; font-weight: 500;
+  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); }
+/* E · solid white: no glass at all, navy text */
+.e .cur { background: #fff; border-color: #fff; color: #0a1a26; font-weight: 500;
+  backdrop-filter: none; -webkit-backdrop-filter: none; }
+</style>
+</head>
+<body>
+<h1>Map button options</h1>
+<p class="intro">How the Map button could show it's the page you're on. About stays as it is in every option.</p>
+<div id="opts"></div>
+
+<script>
+const OPTIONS = [
+  ['a', 'A · now', 'Light frosted glass, 32% white'],
+  ['b', 'B · lighter', 'Frosted glass, 46% white, brighter edge'],
+  ['c', 'C · lighter still', 'Milky glass, 62% white, navy text'],
+  ['d', 'D · near white', 'Frosted, 80% white, navy text'],
+  ['e', 'E · white', 'Solid white, navy text'],
+];
+const DOTS = [[14.00, 1.84], [17.90, 6.06], [21.26, 10.52], [23.84, 15.34], [25.08, 20.90], [23.63, 26.10], [19.40, 29.54], [13.77, 30.64], [8.40, 29.46], [4.26, 25.93], [2.92, 20.69], [4.26, 15.11], [6.88, 10.31], [10.24, 5.90]];
+const drop = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84" fill="currentColor"/>`).join('');
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+
+document.getElementById('opts').innerHTML = OPTIONS.map(([k, name, note]) => `
+  <section class="opt ${k}">
+    <div class="label"><b>${name}</b><span>${note}</span></div>
+    <div class="strip">
+      <div class="map" id="m-${k}"></div>
+      <div class="frost"></div>
+      <div class="menubar">
+        <span class="pill cur">Map</span>
+        <svg class="logo" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true">${drop}</svg>
+        <span class="pill">About</span>
+      </div>
+    </div>
+  </section>`).join('');
+
+// the same stretch of coast the map page shows under its top bar (Marina del Rey, north of Dockweiler)
+OPTIONS.forEach(([k]) => {
+  const m = L.map('m-' + k, { zoomControl: false, attributionControl: false, dragging: false,
+    scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false });
+  L.tileLayer(TILES, { maxZoom: 18 }).addTo(m);
+  m.setView([33.968, -118.448], 13.5, { animate: false });
+});
+</script>
+</body>
+</html>
