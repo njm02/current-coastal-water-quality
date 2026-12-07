@@ -66,8 +66,9 @@ body {
   height: 44px; padding: 0 18px; border-radius: 999px; display: flex; align-items: center;
   background: rgba(255,255,255,.28); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   font: 400 13px/18px var(--text); color: #000; transition: color .18s, background .18s;
-  border: 0; cursor: default;
+  border: 0; cursor: default; text-decoration: none;
 }
+a.pill { cursor: pointer; }
 .menubar .logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); }
 .menubar .logo circle { fill: #000; transition: fill .18s; }
 .menubar.on-dark .pill { color: var(--app-text); background: rgba(255,255,255,.14); }
@@ -217,7 +218,7 @@ body {
 <div class="backdrop" aria-hidden="true"></div>
 
 <header class="menubar" id="menubar">
-  <span class="pill">Beaches</span>
+  <a class="pill" href="beach-map.html">Map</a>
   <svg class="logo" id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" role="img" aria-label="Current"></svg>
   <span class="pill">About</span>
 </header>
