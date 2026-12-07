@@ -93,12 +93,42 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 - Real load times on a beach phone connection.
 - How the animation reads in direct sun.
 
+### Experiment: a beach map in place of the Beaches list
+
+**Question:** Could the Beaches tab be an interactive map instead of a plain list of other beaches? A map is more interesting to explore, and it could double as a home page.
+
+**Setup:** [app/beach-map.html](app/beach-map.html) shows a satellite map of 10 Santa Monica Bay beaches, from Malibu Surfrider to Redondo. The style is borrowed from a transit app concept I used as inspiration: a satellite map, a frosted card for the tapped place, glowing status markers in frosted circles, and a list card at the bottom. I tested each version in Safari on the iPhone simulator and on my own phone over the local network before pushing.
+
+**What it does now (Dec 6, 2026):**
+
+- Each beach is a frosted circle with a glowing status light: green, yellow or red, or a hollow ring for no data.
+- Tapping a marker, or a row in the list, grows the marker and opens a small frosted card with the status, the Enterococci number and one line of advice. The ↗ on the card opens the full report.
+- The **Beaches** card at the bottom is one short scrolling list, three rows tall. The selected beach scrolls to the top row. The last two beaches can't scroll that far, so they keep their place.
+- The map fills the screen. It zooms out only until the whole world fills the screen's height, and it scrolls endlessly sideways.
+- Safari's strips at the top and bottom are filled with a dark navy taken from the ocean in the imagery, and the map fades into them with a frosted edge, so there is no hard line.
+- One round button sits above the list on the right, placed like the buttons in Apple Maps. It frames the beaches from Will Rogers to Redondo. Zoom is by pinching, so there are no + and − buttons.
+- The report's top-left button now says **Map** and opens this page. The map's logo goes back to the report.
+
+**Decisions:**
+
+- No bottom navigation bar, because it would fight Safari's toolbar at the bottom of the screen. The map uses the report's top bar instead.
+- The Esri imagery credit is not shown on the map, by my choice. It is credited below instead.
+
+**Still uncertain / gaps:**
+
+- All beach results on the map are placeholders, and only Dockweiler is "your beacon".
+- Distances are straight-line miles from Dockweiler, so Venice shows 4.4 mi here and 3.2 mi in the report's Nearby beaches list. One of them needs to change.
+- The tapped beach's card stays open when its marker is zoomed or panned off-screen.
+- The show-all view leaves Malibu just off the left edge.
+- Not yet tested with anyone else: do people find the list and the markers, and does the map read as the home page?
+
 ## Handoff
 
 **Source and version:**
 
 - Live site (open on a phone): https://njm02.github.io/current-coastal-water-quality/app/
 - Phone prototype for testing: [app/index.html](app/index.html), version of Nov 30, 2026. It plays the opening animation, then shows the full Caution report (advisories, today's report, latest lab sample, conditions, nearby beaches, history and sources). Placeholder data only.
+- Beach map prototype: [app/beach-map.html](app/beach-map.html), version of Dec 6, 2026 (live at https://njm02.github.io/current-coastal-water-quality/app/beach-map.html). Placeholder data only.
 - Animation prototype with controls: [opening-animation.html](app/opening-animation.html), version of Nov 23, 2026.
 - First version for comparison: [first-animation.html](app/first-animation.html).
 - Design: [Figma file](https://www.figma.com/design/J1Pb5bsoBUaovTzt8HiuRx/Ocean-Water-Quality-Beacon), page Design System.
@@ -107,6 +137,7 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 ### Run or inspect
 
 - Phone prototype: open the live site on a phone at https://njm02.github.io/current-coastal-water-quality/app/, or scan [docs/prototype-qr.png](docs/prototype-qr.png) (hosted on GitHub Pages; it updates a minute or so after each push to `main`). The animation plays once when the page opens; reload to see it again. On a computer, open the same link or double-click `app/index.html`, then narrow the window to phone width.
+- Beach map: tap **Map** at the top left of the report, or open the map link above. It needs internet for the satellite tiles and the map code. To test on a phone before pushing, run a local server bound to the network (the `app-phone` entry in `.claude/launch.json`, port 8782) and open the computer's address on the same Wi-Fi.
 - Download `opening-animation.html` (open the file on GitHub, then use the download button) and double-click it to open it in Chrome or Safari. Nothing to install; it needs internet only for fonts.
 - Use **Current reading**, **Data arrives after** and **Playback** to replay each state. Drag the timeline to step through frames.
 - `first-animation.html` opens the same way, for comparison.
@@ -116,11 +147,14 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 - Claude (Claude Code) helped write the prototype code, build and edit Figma frames, run comparisons and edit copy, including this README. Design and direction choices were mine.
 - Visual references: Ramin Nasibov (Aurevia, PRORS), Melody Ekbatani (Aeri), OEM (oem.care), plus two motion references (sonar rings to a dot ring, and a gauge filling as its number counts up).
 - Fonts: Geist, Geist Mono and Doto from Google Fonts.
+- Map imagery: Esri World Imagery (Imagery © Esri, Maxar, Earthstar Geographics). The credit is not shown on the map itself, by my choice; Esri's terms ask for it on the map, so this needs a decision before anything beyond a class prototype.
+- Map code: Leaflet 1.9.4 (BSD 2-clause), loaded from the unpkg CDN.
 
 **Privacy check:**
 
 - No accounts, no location and no personal data. The QR code opens a fixed page for that beacon's beach.
 - The prototype loads fonts from Google Fonts, which sends the visitor's IP address to Google. Hosting the fonts with the app would remove that.
+- The beach map loads satellite tiles from Esri's servers and Leaflet from unpkg. Both receive the visitor's IP address, and Esri also sees which map areas are viewed. The report page itself doesn't load either until someone taps **Map**.
 - No analytics yet. If added later, keep them anonymous and say so on the About page.
 
 **Accessibility check:**
@@ -128,11 +162,11 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 - Done:
   - Status is never shown by color alone (word, gauge position and the beacon's light rhythm).
   - Main text meets 4.5:1 contrast.
-  - Touch targets are 44 pt.
+  - Touch targets are 44 pt, including the map's show-all button.
   - The dot-matrix word has a text label for screen readers.
   - The animation is replaced by a simple crossfade when the phone's reduced-motion setting is on.
 - Still to check:
   - A full VoiceOver pass.
   - Legibility in direct sun.
-  - A color-blindness simulation.
+  - A color-blindness simulation, especially for the map markers, which show status by color only (the list and card show the word).
   - Whether the status word should grow with the phone's text size, since it's drawn rather than typed.
