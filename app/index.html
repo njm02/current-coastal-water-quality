@@ -291,8 +291,33 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
 .rshare svg { stroke-width: 1.75; overflow: visible; }   /* taller box reaches just past the 24px frame; white on dark reads heavier: a touch thinner than the X so the two look equal */
 .spreview #spClose { margin: -2px -2px 0 0; }   /* the preview has 18px padding; this puts its X 16px from the edges too */
 
+/* ---------- About (Dec 8): a card that slides up from the bottom, like the full report sheet ----------
+   Same glass, corners and width as the Beaches card at its tall size: from 12px under the Map / About row down to
+   where Safari's bottom strip starts. The page inside is about.html in embed mode, so its content is written there.
+   The X is the same 44px button as the report's, 16px from the card's top and right edges. */
+.about {
+  position: fixed; z-index: 710; left: 10px; right: 10px; max-width: 440px; margin: 0 auto;
+  top: calc(env(safe-area-inset-top, 0px) + 68px);   /* 12px + the 44px row + 12px */
+  bottom: env(safe-area-inset-bottom, 0px);
+  border-radius: 32px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62));
+  border: 1px solid var(--frost-stroke);
+  backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  /* closed: parked just below the screen. Same glide as the sheet (fast start, soft landing) */
+  transform: translateY(calc(100% + 80px)); visibility: hidden;
+  transition: transform .5s cubic-bezier(.32, .72, 0, 1), visibility 0s .5s;
+}
+.about.open { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.32, .72, 0, 1), visibility 0s; }
+.about iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.about .aclose { position: absolute; z-index: 3; top: 16px; right: 16px; }
+/* the Beaches card and the show-all button fade back while About is up, so the glass shows only the map */
+.tray, .tools { transition: opacity .3s; }
+body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .pin, .beachrow { transition: none; }
+  .about, .about.open { transform: none; transition: opacity .2s, visibility 0s .2s; opacity: 0; }
+  .about.open { opacity: 1; transition: opacity .2s, visibility 0s; }
   .pin.on::before, .pin.on::after { animation: none; opacity: .6; }
 }
 </style>
@@ -309,7 +334,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
   <button class="logo" type="button" id="logoBtn" aria-label="Current. Show all beaches">
     <svg id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true"></svg>
   </button>
-  <a class="pill" href="#">About</a>
+  <a class="pill" href="about.html" id="aboutPill">About</a>
 </header>
 
 <div class="tools">
@@ -348,6 +373,12 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
     <button class="btn rshare" type="button" id="sShare" aria-label="Share this beach's report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.6V1.4M8.6 4.2L12 1.4l3.4 2.8"/><path d="M8.55 7.9H6.8a3.2 3.2 0 0 0-3.2 3.2v9.1a3.2 3.2 0 0 0 3.2 3.2h10.4a3.2 3.2 0 0 0 3.2-3.2v-9.1a3.2 3.2 0 0 0-3.2-3.2h-1.75"/></svg></button>
     <button class="btn rclose" type="button" id="sClose" aria-label="Close, back to the list of beaches"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg></button>
   </div>
+</section>
+
+<!-- About: slides up from the bottom when About is tapped. Content lives in about.html -->
+<section class="about" id="about" aria-label="About Current" aria-hidden="true">
+  <iframe id="aframe" src="about.html?embed" title="About Current" tabindex="-1"></iframe>
+  <button class="btn aclose" type="button" id="aClose" aria-label="Close About"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg></button>
 </section>
 
 <canvas id="flyer" aria-hidden="true"></canvas>
@@ -862,15 +893,42 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
   // the target button and the water-drop logo both close any beach and zoom out to the whole bay
   // (fitted to the short sheet, since the sheet may still be gliding down when the map starts moving)
   const showAll = () => {
+    closeAbout();
     if (tray.classList.contains('placing')) closePlace(); else if (up) snapTo(false);
     fitAll(true, SHORT);
   };
+  // ---------- About: the card slides up over the map; X (or Map, or the logo) slides it back down ----------
+  const about = $('about');
+  let aboutOpen = false;
+  function openAbout() {
+    if (aboutOpen) return;
+    aboutOpen = true;
+    const aMain = $('aframe').contentDocument?.querySelector('main');
+    if (aMain) aMain.scrollTop = 0;                  // always starts at the top (the text scrolls in about.html's <main>)
+    about.classList.add('open'); about.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('about-up');
+    $('mapPill').removeAttribute('aria-current'); $('aboutPill').setAttribute('aria-current', 'page');
+    $('aframe').tabIndex = 0;
+  }
+  function closeAbout() {
+    if (!aboutOpen) return;
+    aboutOpen = false;
+    about.classList.remove('open'); about.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('about-up');
+    $('aboutPill').removeAttribute('aria-current'); markMap();
+    $('aframe').tabIndex = -1;
+  }
+  $('aboutPill').onclick = e => { e.preventDefault(); openAbout(); };
+  $('aClose').onclick = closeAbout;
+  addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
+
   $('fit').onclick = showAll;
   $('logoBtn').onclick = showAll;
   // Map never reloads the page (that would replay the opening animation). While a full report is open, it closes
   // the report and shows the map with the list, like X; on the map itself it does nothing
   $('mapPill').onclick = e => {
     e.preventDefault();
+    if (aboutOpen) { closeAbout(); return; }
     if (up && tray.classList.contains('placing')) closePlace();
   };
 
