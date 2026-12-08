@@ -405,11 +405,61 @@ html.embed .tbar.on span { opacity: 1; }
   </div>
 </main>
 
+<script src="reports-data.js"></script>
+<script>
+// ---------- this beach: fill the report from reports-data.js (?beach=<id>, Dockweiler if none) ----------
+(() => {
+  const id = (location.search.match(/[?&]beach=([\w-]+)/) || [])[1] || 'dockweiler';
+  const B = REPORTS.find(r => r.id === id) || REPORTS[0];
+  window.BEACH = B;
+  const q = s => document.querySelector(s), qa = s => [...document.querySelectorAll(s)];
+  const BUBBLE = {
+    worse: ['Makes water quality worse', '<path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>'],
+    better: ['Makes water quality better', '<path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>'],
+    none: ['Minimal effect', '<path d="M2.5 6H9.5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round"/>'],
+  };
+  document.title = 'Current · ' + B.name;
+  q('#tbar span').textContent = B.name;
+  q('#beachTitle').textContent = B.name;
+  q('.message .reason').textContent = B.reason;
+  q('.message .advice').textContent = ADVICE[B.s];
+  q('.advisory .main').textContent = B.advisory[0];
+  q('.advisory .when').textContent = B.advisory[1];
+  const UNITS = { rain: '', waves: 'ft', uv: 'Moderate', tide: 'ft' };
+  ['rain', 'waves', 'uv', 'tide'].forEach((k, i) => {
+    const t = qa('.tiles .tile')[i], [val, eff, desc] = B[k];
+    const b = t.querySelector('.bubble');
+    b.setAttribute('aria-label', BUBBLE[eff][0]);
+    b.querySelector('svg').innerHTML = BUBBLE[eff][1];
+    t.querySelector('.num').textContent = val;
+    const u = t.querySelector('.unit'); if (u) u.textContent = UNITS[k];
+    t.querySelector('.desc').innerHTML = desc;
+  });
+  q('#labCard .sentence').textContent = B.lab.line;
+  q('#labCard .kv span:last-child').textContent = B.lab.date;
+  q('#labCard .line').setAttribute('aria-label', `Reading of ${B.lab.ent.toLocaleString()} on a scale from 0 to 200`);
+  const cond = qa('section[aria-labelledby="t-cond"] .kv span:last-child');
+  [B.wind, B.water, B.air].forEach((v, i) => cond[i].textContent = v);
+  // nearby: the three closest beaches, with their own statuses
+  const mi = (a, b) => { const R = 3958.8, r = Math.PI / 180, dLa = (b[0] - a[0]) * r, dLo = (b[1] - a[1]) * r;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const near = REPORTS.filter(r => r !== B).map(r => ({ r, d: mi(B.at, r.at) })).sort((x, y) => x.d - y.d).slice(0, 3);
+  const VAR = { good: 'var(--good)', caution: 'var(--caution)', poor: 'var(--poor)', nodata: 'rgba(245,245,247,.45)' };
+  qa('.beachrow').forEach((row, i) => {
+    const { r, d } = near[i];
+    row.querySelector('.name').textContent = r.name;
+    row.querySelector('.dist').textContent = d.toFixed(1) + ' mi';
+    row.querySelector('.sdot').style.background = VAR[r.s];
+    row.querySelector('.spill .mono').textContent = WORD[r.s];
+  });
+})();
+</script>
 <script>
 (() => {
-  // ---------- reading (Caution only for this test; values are placeholders) ----------
+  // ---------- reading: this beach's status from reports-data.js (sample data, not a real reading) ----------
   const RED = [255, 69, 58], YEL = [255, 214, 10], GRN = [48, 209, 88], WHITE = [245, 245, 247];
-  const D = { word: 'Caution', target: .55, glow: YEL, ent: 110 };
+  const D = { word: WORD[BEACH.s], target: BEACH.g, glow: { good: GRN, caution: YEL, poor: RED, nodata: WHITE }[BEACH.s], ent: BEACH.lab.ent };
+  document.documentElement.style.setProperty('--glow', D.glow.join(', '));
   const LOAD_MS = 1500;   // simulated wait for the data, same default as the animation prototype
 
   // ---------- geometry and timing: copied from opening-animation.html (Nov 23 version) ----------
@@ -485,6 +535,10 @@ html.embed .tbar.on span { opacity: 1; }
     C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
     I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
     N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+    D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+    G: ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+    P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+    R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
     O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
     T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
     U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
@@ -678,9 +732,9 @@ html.embed .tbar.on span { opacity: 1; }
   // Waits until half the card is in view and the card has started fading in, then plays once:
   // the number counts 0 → reading while the marker slides along the line to the same spot.
   const labEl = $('labCard'), entEl = $('ent'), marker = labEl.querySelector('.line svg');
-  const MARK_AT = D.ent / 200 * 100;   // % along the 0–200 line
+  const MARK_AT = Math.min(D.ent, 200) / 200 * 100;   // readings over 200 sit at the end of the line   // % along the 0–200 line
   const LAB_MS = 900;
-  function setLab(p) { entEl.textContent = Math.round(D.ent * p); marker.style.left = (MARK_AT * p) + '%'; }
+  function setLab(p) { entEl.textContent = Math.round(D.ent * p).toLocaleString(); marker.style.left = (MARK_AT * p) + '%'; }
   let labInView = false, labPlayed = reduce;   // reduced motion: show the result, no count
   setLab(reduce ? 1 : 0);
   function playLab() {
@@ -843,7 +897,7 @@ html.embed .tbar.on span { opacity: 1; }
   addEventListener('mouseup', pullEnd);
 
   // ---------- history: filled = prediction matched the lab test, hollow = didn't, tiny = no lab test ----------
-  const LAB_DAYS = [0, 3, 7, 11, 14, 18, 21, 25], MISS = [11];  // day index 0 = Nov 1, 29 = today (Nov 30); last test Nov 26, same as the lab card
+  const LAB_DAYS = BEACH.history.tests, MISS = BEACH.history.miss;  // day index 0 = Nov 1, 29 = today (Nov 30)
   function drawHistory(range) {
     const first = 30 - range, dots = $('dots');
     let html = '', tests = 0, hits = 0;
@@ -854,7 +908,7 @@ html.embed .tbar.on span { opacity: 1; }
     dots.innerHTML = html;
     dots.setAttribute('aria-label', `Last ${range} days: ${tests} lab tests, prediction matched ${hits}`);
     $('axisStart').textContent = range === 30 ? 'NOV 1' : 'NOV 24';
-    $('histSummary').innerHTML = `Current matched the lab result on <span class="bright">${hits} of ${tests}</span> test days.`;
+    $('histSummary').innerHTML = tests === 0 ? 'No lab tests in this time.' : `Current matched the lab result on <span class="bright">${hits} of ${tests}</span> test days.`;
     document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.range === range)));
   }
   document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => drawHistory(+b.dataset.range)));

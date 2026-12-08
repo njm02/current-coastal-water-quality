@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review · Beach reports</title>
+<!-- Review page (Dec 8): all ten full reports (the real report.html) side by side with the notes behind each one.
+     Not part of the prototype; nothing here is linked from the map. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --text: "Geist", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, monospace;
+  --fg: #f5f5f7; --fg2: rgba(255,255,255,.7); --fg3: rgba(255,255,255,.45);
+  --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;
+  --line: rgba(255,255,255,.12);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #0d1114; color: var(--fg); font: 400 14px/20px var(--text); }
+.mono { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg2); }
+header { padding: 28px 32px 8px; max-width: 1240px; margin: 0 auto; }
+h1 { font: 400 26px/32px var(--text); margin: 6px 0 10px; }
+.scenario { color: var(--fg2); max-width: 820px; margin: 0; }
+.scenario b { color: var(--fg); font-weight: 500; }
+
+.tabs { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px 32px; max-width: 1240px; margin: 0 auto; }
+.tab { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; cursor: pointer;
+  background: rgba(255,255,255,.07); border: 1px solid var(--line); color: var(--fg); font: 400 13px/18px var(--text); }
+.tab:hover { background: rgba(255,255,255,.12); }
+.tab[aria-selected="true"] { background: rgba(255,255,255,.9); color: #111; }
+.tab i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.tab .chg { font: 400 9px/12px var(--mono); letter-spacing: .06em; padding: 1px 5px; border-radius: 4px; background: rgba(255,159,10,.25); color: #ffb340; }
+.tab[aria-selected="true"] .chg { background: #ffb340; color: #111; }
+
+.s-good { background: var(--good); } .s-caution { background: var(--caution); }
+.s-poor { background: var(--poor); } .s-nodata { background: var(--nodata); }
+
+main { display: grid; grid-template-columns: 402px 1fr; gap: 40px; padding: 8px 32px 60px; max-width: 1240px; margin: 0 auto; align-items: start; }
+/* phone-sized sheet: the same frosted green-grey glass as the map's sheet, over a dark map-like backdrop */
+.phone { position: sticky; top: 16px; width: 402px; height: min(874px, calc(100vh - 32px)); border-radius: 40px; overflow: hidden;
+  background: radial-gradient(120% 60% at 30% 10%, #2a3a33, #101820 70%); border: 1px solid var(--line); }
+.phone .glass { position: absolute; inset: 10px 10px 0; border-radius: 32px 32px 0 0; overflow: hidden;
+  background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62)); border: 1px solid rgba(255,255,255,.14); border-bottom: 0; }
+.phone iframe { width: 100%; height: 100%; border: 0; display: block; background: transparent; }
+
+.notes h2 { font: 400 22px/28px var(--text); margin: 0 0 4px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,.08); }
+.pill i { width: 7px; height: 7px; border-radius: 50%; }
+.statusline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; color: var(--fg2); }
+.flag { padding: 10px 14px; border-radius: 12px; background: rgba(255,159,10,.12); border: 1px solid rgba(255,159,10,.35); color: #ffd28a; margin: 0 0 18px; }
+section.box { border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; margin: 0 0 16px; background: rgba(255,255,255,.03); }
+section.box > .mono { display: block; margin-bottom: 10px; }
+.why p { margin: 0 0 10px; color: var(--fg2); } .why p:last-child { margin: 0; }
+table { width: 100%; border-collapse: collapse; }
+td, th { text-align: left; padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+th { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg3); border-top: 0; }
+td.k { color: var(--fg2); white-space: nowrap; width: 1%; padding-right: 18px; }
+td.v { white-space: nowrap; width: 1%; padding-right: 18px; font-variant-numeric: tabular-nums; }
+td.e { white-space: nowrap; width: 1%; padding-right: 18px; color: var(--fg2); }
+.e-worse { color: #ff8a80 !important; } .e-better { color: #7ee2a0 !important; }
+td.b { color: var(--fg3); }
+.overview td, .overview th { padding-right: 14px; white-space: nowrap; }
+.overview tr.on td { color: var(--fg); background: rgba(255,255,255,.05); }
+.overview tr { cursor: pointer; }
+.src a { color: var(--fg); }
+.src li { color: var(--fg2); margin-bottom: 6px; }
+.foot { color: var(--fg3); font-size: 12px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } .phone { position: relative; top: 0; margin: 0 auto; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="mono">Review · not part of the prototype</div>
+  <h1>Full report for each beach</h1>
+  <p class="scenario">
+    One shared scenario for all ten: <b>a small late-fall storm</b> (about 0.3–0.6″) ended Thursday afternoon, and the report is
+    <b>Monday morning, 64 hours later</b>. LA County’s bay-wide rain advisory ends at 3 PM today. The weather is nearly the same
+    everywhere; what separates the beaches is <b>how each one handles runoff</b>: creeks, storm drains, the pier, the lagoon
+    and the harbor hold bacteria for days, while open-surf beaches clear quickly. All values are <b>sample data written to be
+    realistic</b>, not real readings (except the tide, a real NOAA prediction).
+  </p>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist" aria-label="Beaches"></nav>
+
+<main>
+  <div class="phone"><div class="glass"><iframe id="frame" title="Beach report"></iframe></div></div>
+  <div class="notes" id="notes"></div>
+</main>
+
+<script src="../reports-data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const EFFECT = { worse: '↓ worse', better: '↑ better', none: '— minimal' };
+const strip = h => h.replace(/<[^>]+>/g, '');
+
+function tabs() {
+  $('tabs').innerHTML = REPORTS.map(r => `<button class="tab" role="tab" data-id="${r.id}">
+    <i class="s-${r.s}"></i>${r.name}${r.s !== r.map ? '<span class="chg">CHANGED</span>' : ''}</button>`).join('');
+  $('tabs').onclick = e => { const t = e.target.closest('.tab'); if (t) show(t.dataset.id); };
+}
+
+function show(id) {
+  const r = REPORTS.find(x => x.id === id) || REPORTS[0];
+  history.replaceState(null, '', '#' + r.id);
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.id === r.id)));
+  $('frame').src = '../report.html?embed&beach=' + r.id;
+
+  const row = (k, [v, e, d], unit = '') => `<tr><td class="k">${k}</td><td class="v">${v}${unit}</td>
+    <td class="e e-${e}">${EFFECT[e]}</td><td class="b">${strip(d)}</td></tr>`;
+  $('notes').innerHTML = `
+    <h2>${r.name}</h2>
+    <div class="statusline">
+      <span class="pill"><i class="s-${r.s}"></i>${WORD[r.s]}</span>
+      <span>gauge ${r.g.toFixed(2)}</span><span>·</span><span>“${r.reason}”</span>
+    </div>
+    ${r.s !== r.map ? `<p class="flag"><b>Status changed Dec 8:</b> this beach was <b>${WORD[r.map]}</b> on the map before;
+      it is now <b>${WORD[r.s]}</b>, on the map and in its report.</p>` : ''}
+    <section class="box why"><span class="mono">Why this status</span>${r.notes.map(n => `<p>${n}</p>`).join('')}</section>
+    <section class="box"><span class="mono">Today’s factors</span>
+      <table>
+        ${row('72h rainfall', r.rain)}
+        ${row('Waves', r.waves, ' ft')}
+        ${row('UV index', r.uv, ' Moderate')}
+        ${row('High tide', r.tide, ' ft')}
+      </table>
+    </section>
+    <section class="box"><span class="mono">Lab, advisory, conditions</span>
+      <table>
+        <tr><td class="k">Enterococci</td><td class="v">${r.lab.ent.toLocaleString()} MPN/100 mL</td><td class="b" colspan="2">${r.lab.line} Sampled ${r.lab.date}.</td></tr>
+        <tr><td class="k">Advisory</td><td class="v">${r.advisory[0]}</td><td class="b" colspan="2">${r.advisory[1]}</td></tr>
+        <tr><td class="k">Conditions</td><td class="v">${r.wind}</td><td class="b" colspan="2">water ${r.water} · air ${r.air} (7 AM)</td></tr>
+        <tr><td class="k">History</td><td class="v">${r.history.tests.length - r.history.miss.length} of ${r.history.tests.length} matched</td><td class="b" colspan="2">lab test days in November</td></tr>
+      </table>
+    </section>
+    <section class="box"><span class="mono">All ten at a glance (click a row)</span>
+      <table class="overview">
+        <tr><th>Beach</th><th>Status</th><th>Rain</th><th>Waves</th><th>Lab</th><th>Advisory</th></tr>
+        ${REPORTS.map(x => `<tr data-id="${x.id}" class="${x === r ? 'on' : ''}"><td>${x.name}</td>
+          <td><span class="pill"><i class="s-${x.s}"></i>${WORD[x.s]}</span>${x.s !== x.map ? ' <span class="mono" style="color:#ffb340">was ' + WORD[x.map] + '</span>' : ''}</td>
+          <td>${x.rain[0]}</td><td>${x.waves[0]} ft</td><td>${x.lab.ent.toLocaleString()}</td><td>${x.advisory[0]}</td></tr>`).join('')}
+      </table>
+    </section>
+    <section class="box src"><span class="mono">What the values are based on</span>
+      <ul>
+        <li>Safe limit: California’s single-sample standard for enterococci is 104 MPN per 100 mL (AB 411, used by LA County Public Health).</li>
+        <li>Rain advisory after 0.1″ or more, lasting 72 hours after the rain: <a href="https://publichealth.lacounty.gov/Beach/" target="_blank" rel="noopener">LA County Public Health, beach water quality</a>.</li>
+        <li>Which beaches struggle after rain (Santa Monica Pier, Malibu Surfrider, Ballona Creek area): <a href="https://beachreportcard.org/" target="_blank" rel="noopener">Heal the Bay Beach Report Card</a>.</li>
+        <li>Daily predictions from recent lab results plus rainfall and conditions: Project Neptune (Hermosa Beach nonprofit, linked from <a href="https://www.manhattanbeach.gov/departments/environmental-sustainability/ocean-protection" target="_blank" rel="noopener">Manhattan Beach’s ocean protection page</a>; its own site wasn’t found). Used as the model for how the app’s prediction works, not as a data source.</li>
+        <li>Tide: NOAA prediction for Nov 30, 2026, Santa Monica station 9410840 (high 4.7 ft at 1:33 PM, low 0.2 ft at 8:49 PM).</li>
+        <li>UV, waves, wind and temperatures: typical late-November values for Santa Monica Bay after a storm, written by Claude, not measured.</li>
+      </ul>
+    </section>
+    <p class="foot">Tabs are linkable: add #malibu-surfrider, #santa-monica-pier, #dockweiler, etc. to this page’s address.</p>`;
+  $('notes').querySelectorAll('.overview tr[data-id]').forEach(tr => tr.onclick = () => show(tr.dataset.id));
+}
+
+tabs();
+show(location.hash.slice(1) || 'malibu-surfrider');
+</script>
+</body>
+</html>
