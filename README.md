@@ -127,6 +127,7 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 - **Sheet over Card.** The map is now the home page ([app/index.html](app/index.html)), and the old standalone report page is archived as [app/archive/report-page.html](app/archive/report-page.html). The report now lives in [app/report.html](app/report.html) and is only shown inside the sheet.
 - **Preview: "A + Full report line".** My first preview had too little information, so everything in it looked too big next to the rest of the app. The chosen one matches the list's text sizes. It shows the name and distance, then a glass panel with the gauge (the dot-matrix status word inside), the reason, the advice and advisories, and a small "↑ Full report" line. I liked option A5 (a peek of the report below the preview) best visually, but it made the least sense: the report it showed was a fake placeholder, since pulling up swaps the whole sheet anyway.
 - **The QR scan still gets the long opening animation.** The scan opens the map with your beacon's full report already pulled up, and the animation plays inside the sheet. Opening any other beach skips it.
+- **The QR code has its own address; the plain address is the home screen.** The QR code opens `…/app/?scan=dockweiler`. The page removes `?scan=…` from the address bar straight away, so refreshing, or typing `…/app/`, opens the map with the whole bay and the Beaches list. Each future beacon can get its own `?scan=` link. This needed a new QR code: the new one is slightly denser (37 squares across instead of 33) and the old print sheet no longer opens the report.
 
 **What it does now:**
 
@@ -139,7 +140,6 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 - All beach results on the map are placeholders, and only Dockweiler is "your beacon". Every beach opens Dockweiler's full report for now.
 - The preview's advice for Good, Poor and No data, and "No active advisories" on every beach, are placeholder wording.
-- Reloading the page counts as a new scan and replays the opening animation.
 - Distances are straight-line miles from Dockweiler, so Venice shows 4.4 mi here and 3.2 mi in the report's Nearby beaches list. One of them needs to change.
 - The show-all view leaves Malibu just off the left edge.
 - I chose Sheet without testing either version with anyone else. Do people find the Full report line or the pull-up, and does the map read as the home page?
@@ -158,7 +158,7 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 ### Run or inspect
 
-- Phone prototype: open the live site on a phone at https://njm02.github.io/current-coastal-water-quality/app/, or scan [docs/prototype-qr.png](docs/prototype-qr.png) (hosted on GitHub Pages; it updates a minute or so after each push to `main`). The animation plays once when the page opens; reload to see it again. Pull the report down to see the map. It needs internet for the satellite tiles and the map code. On a computer, open the same link and narrow the window to phone width.
+- Phone prototype: open the live site on a phone at https://njm02.github.io/current-coastal-water-quality/app/, or scan [docs/prototype-qr.png](docs/prototype-qr.png) (hosted on GitHub Pages; it updates a minute or so after each push to `main`). Scanning opens Dockweiler's report with the opening animation; pull it down to see the map. Refreshing, or typing the address, opens the map instead; to replay the animation, open https://njm02.github.io/current-coastal-water-quality/app/?scan=dockweiler. It needs internet for the satellite tiles and the map code. On a computer, open the same link and narrow the window to phone width.
 - Double-clicking `app/index.html` may not fully work: the map reaches into the report's frame (for the gauge's flight and the swipe-down), and some browsers, such as Chrome, block that for files opened from disk. I haven't checked this. A local server avoids it. To test on a phone before pushing, run one bound to the network (the `app-phone` entry in `.claude/launch.json`, port 8782) and open the computer's address on the same Wi-Fi.
 - Download `opening-animation.html` (open the file on GitHub, then use the download button) and double-click it to open it in Chrome or Safari. Nothing to install; it needs internet only for fonts.
 - Use **Current reading**, **Data arrives after** and **Playback** to replay each state. Drag the timeline to step through frames.
@@ -174,7 +174,7 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 **Privacy check:**
 
-- No accounts, no location and no personal data. The QR code opens a fixed page for that beacon's beach.
+- No accounts, no location and no personal data. The QR code opens a fixed link for that beacon's beach (`?scan=dockweiler`); it names the beach, not the person.
 - The prototype loads fonts from Google Fonts, which sends the visitor's IP address to Google. Hosting the fonts with the app would remove that.
 - The beach map loads satellite tiles from Esri's servers and Leaflet from unpkg. Both receive the visitor's IP address, and Esri also sees which map areas are viewed. Since Dec 7 the map is the page the QR code opens, so every scan contacts both, not only people who tap **Map**.
 - No analytics yet. If added later, keep them anonymous and say so on the About page.

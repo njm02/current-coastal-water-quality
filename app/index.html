@@ -302,7 +302,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
   <!-- a tapped beach: a preview at list height; pulled up, the full report (report.html in embed mode).
        For now every beach shows the Dockweiler report. -->
   <div class="rwrap" id="rwrap">
-    <iframe id="rframe" src="report.html?embed&amp;intro" title="Beach report" tabindex="-1"></iframe>
+    <iframe id="rframe" title="Beach report" tabindex="-1"></iframe>   <!-- src is set by the script: with the opening animation only after a scan -->
     <div class="catch" id="catch" aria-hidden="true"></div>
     <div class="spreview" id="spreview">
       <div class="head">
@@ -354,6 +354,16 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
   $('tUpdated').textContent = UPDATED;
   const WORD = { good: 'Good', caution: 'Caution', poor: 'Poor', nodata: 'No data' };
   const home = BEACHES.find(b => b.mine);
+
+  // ---------- scan or home? ----------
+  // Each beacon's QR code opens this page with its beach in the address, e.g. …/app/?scan=dockweiler.
+  // With it: open that beach's full report and play the long opening animation (QR scan only).
+  // Without it (typed address, bookmark, or a refresh after scanning): the map is the home screen.
+  // The ?scan= part is removed from the address bar straight away, so refreshing lands on the map.
+  const slug = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const scanned = BEACHES.find(b => slug(b.name) === new URLSearchParams(location.search).get('scan')) || null;
+  document.getElementById('rframe').src = 'report.html?embed' + (scanned ? '&intro' : '');
+  if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   const miles = (a, b) => { // straight-line distance, for the list
     const R = 3958.8, r = d => d * Math.PI / 180;
     const dLat = r(b[0] - a[0]), dLon = r(b[1] - a[1]);
@@ -794,13 +804,15 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
     lastTap = now;
   }, { passive: false });
 
-  // ---------- opening: the QR code on the beacon opens this page ----------
-  // It opens on the beach whose beacon was scanned, with its full report already pulled up; the report plays the long
-  // opening animation (report.html?embed&intro). Pull the sheet down, or tap X, to see the map.
-  // Close in, like the reference, so the neighbours read as separate places; the target button zooms out to the whole bay.
-  map.setView(home.at, 12.75, { animate: false });
+  // ---------- opening ----------
+  // Home (no scan): the whole bay and the Beaches list, the same view the logo and target button go back to.
+  // After a scan: the scanned beach, close in so the neighbours read as separate places, with its full report already
+  // pulled up; the report plays the long opening animation. Pull the sheet down, or tap X, to see the map.
+  // (For now every beach shows Dockweiler's report.)
+  if (!scanned) { fitAll(false, SHORT); markMap(); return; }
+  map.setView(scanned.at, 12.75, { animate: false });
   requestAnimationFrame(() => {
-    select(BEACHES.indexOf(home), true);
+    select(BEACHES.indexOf(scanned), true);
     const tools = document.querySelector('.tools');
     tools.style.transition = 'none';                       // the target button starts hidden, without a fade
     up = true; tray.classList.add('up'); setH(tallH());   // straight to full height, no glide
