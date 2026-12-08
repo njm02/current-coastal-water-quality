@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#c6d6e4">
-<title>Current · Dockweiler State Beach</title>
+<title>Current · Dockweiler Beach</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500;600&display=swap">
@@ -98,10 +98,7 @@ a.pill { cursor: pointer; }
   min-height: calc(100vh - 84px);
 }
 .mono { font: 400 12px/16px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
-.daterow { display: flex; align-items: center; justify-content: space-between; }
-.daterow .left { display: flex; align-items: center; gap: 10px; }
-.daterow .sq { width: 7px; height: 7px; border-radius: 1.5px; background: var(--app-text-2); }
-.beach-block { display: flex; flex-direction: column; gap: 6px; }
+.beach-block { display: flex; flex-direction: column; gap: 2px; }
 .beach { font: 400 28px/34px var(--text); margin: 0; }
 
 .status { display: flex; flex-direction: column; gap: 20px; }
@@ -119,7 +116,6 @@ a.pill { cursor: pointer; }
 .message { display: flex; flex-direction: column; gap: 8px; }
 .reason { font: 400 17px/24px var(--text); }
 .advice { font: 600 17px/24px var(--text); }
-.updated { font: 400 13px/18px var(--text); color: var(--app-text-2); }
 
 /* cards */
 .cards { display: flex; flex-direction: column; gap: 12px; }
@@ -222,9 +218,40 @@ html.embed .sheet { margin: 0; border-radius: 0; min-height: 100vh; background: 
   backdrop-filter: none; -webkit-backdrop-filter: none; }
 /* cards inside: a faint lift on the frost instead of the light grey glass */
 html.embed .glass { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.10); }
-html.embed .daterow { padding-right: 40px; } /* room for the map's X button */
+/* Dec 7 (version 1 of compare-report-top.html): no date / LA County row. The top of the sheet stays open around
+   the map's X (16px to 60px from the top), the name starts 12px below it, and "Updated …" sits under the name,
+   like a place's subtitle in Apple Maps. (The date was already in "Updated", and every beach is in LA County.) */
+.beach-sub { font: 400 15px/20px var(--text); color: var(--app-text-2); }
+html.embed .sheet { padding-top: 72px; }
+/* version 3, kept only for the comparison page (?layout=3): the name on the X's row, like in the preview */
+html.embed.lay3 .sheet { padding-top: 21px; }
+html.embed.lay3 .beach { padding-right: 48px; }
+/* the frosted title bar, in two steps like the Apple Maps recording:
+   1. as soon as the report scrolls, the frost and a hairline appear. It is light enough that the big beach
+      name stays visible, blurred, as it slides up under it.
+   2. once the top of the big name reaches the top edge of the card, the small name fades in.
+   Measured from the recording: 71px tall, the small name centred 38px down, level with the map's 44px X.
+   The side padding keeps a long name clear of the X. */
+.tbar { display: none; }
+html.embed .tbar {
+  display: flex; align-items: center; justify-content: center;
+  position: fixed; z-index: 50; top: 0; left: 0; right: 0; height: 71px; padding: 5px 68px 0;
+  /* 5px top padding puts the centre of the remaining 66px at 38px, the X's centre */
+  font: 600 17px/22px var(--text); color: var(--app-text);
+  background: rgba(30,36,34,.35); border-bottom: 1px solid rgba(255,255,255,.1);
+  backdrop-filter: blur(6px) saturate(1.4); -webkit-backdrop-filter: blur(6px) saturate(1.4);
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+html.embed .tbar.frost { opacity: 1; }
+html.embed .tbar span {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: 0; transition: opacity .25s ease-out;
+}
+html.embed .tbar.on span { opacity: 1; }
 </style>
 <script>if (/[?&]embed\b/.test(location.search)) document.documentElement.classList.add('embed');</script>
+<!-- ?layout=3: the other version from the Dec 7 comparison (compare-report-top.html), name on the X's row -->
+<script>if (/[?&]layout=3\b/.test(location.search)) document.documentElement.classList.add('lay3');</script>
 </head>
 <body>
 <div class="backdrop" aria-hidden="true"></div>
@@ -235,15 +262,15 @@ html.embed .daterow { padding-right: 40px; } /* room for the map's X button */
   <span class="pill">About</span>
 </header>
 
+<!-- inside the map's sheet: once the beach name scrolls up out of sight, it shows again small in this frosted bar,
+     next to the map's X (like a place in Apple Maps) -->
+<div class="tbar" id="tbar" aria-hidden="true"><span>Dockweiler Beach</span></div>
+
 <main class="page">
   <div class="sheet" id="sheet">
-    <div class="daterow" data-head>
-      <div class="left"><span class="sq"></span><span class="mono">11.30.26</span></div>
-      <span class="mono">LA County</span>
-    </div>
     <div class="beach-block" data-head>
-      <h1 class="beach">Dockweiler State Beach</h1>
-      <div class="mono">Imperial Hwy Storm Drain</div>
+      <h1 class="beach" id="beachTitle">Dockweiler Beach</h1>
+      <div class="beach-sub">Updated Nov 30 · 7:23 AM</div>
     </div>
 
     <section class="status" aria-label="Water quality">
@@ -258,7 +285,6 @@ html.embed .daterow { padding-right: 40px; } /* room for the map's X button */
       <div class="message">
         <div class="reason" data-reveal>Bacteria elevated after rain.</div>
         <div class="advice" data-reveal>Wait 24–48 hours before swimming.</div>
-        <div class="updated" data-reveal>Updated Nov 30 · 7:23 AM</div>
       </div>
     </section>
 
@@ -840,6 +866,18 @@ html.embed .daterow { padding-right: 40px; } /* room for the map's X button */
   if (EMBED && !INTRO) { start = performance.now() - TL.total; T = TL.total; render(TL.total); }
   else requestAnimationFrame(tick);
 })();
+
+  // ---------- title bar (inside the map's sheet) ----------
+  // frost when the report scrolls; the small name fades in once the big one reaches the card's top (and back out)
+  if (document.documentElement.classList.contains('embed')) {
+    const tbar = document.getElementById('tbar'), title = document.getElementById('beachTitle');
+    const barCheck = () => {
+      tbar.classList.toggle('frost', scrollY > 1);                          // step 1: anything has scrolled under
+      tbar.classList.toggle('on', title.getBoundingClientRect().top <= 0);  // step 2: big name touches the card's top
+    };
+    addEventListener('scroll', barCheck, { passive: true });
+    barCheck();
+  }
 
   // ---------- Safari edge color ----------
   // Safari fills the strip under the clock (before scrolling) and the strip below the end of the page
