@@ -762,12 +762,15 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     fillGauge(b);
 
     if (pan) {
-      // centre the dot in the map above the sheet
+      // zoom in to the QR-scan close-up (12.75), unless already pinched in closer, and centre the dot
+      // in the map space between the top bar and the sheet
+      const zoom = Math.max(map.getZoom(), 12.75);
       const size = map.getSize();
       const trayTop = innerHeight - SHORT, top = 68;
       const want = L.point(size.x * .5, (top + trayTop) / 2);
-      const now = map.latLngToContainerPoint(b.at);
-      map.panBy(now.subtract(want), { animate: true, duration: .45 });
+      // where the map's centre has to be (at the new zoom) for the dot to sit at `want`
+      const centre = map.unproject(map.project(b.at, zoom).subtract(want.subtract(size.divideBy(2))), zoom);
+      map.flyTo(centre, zoom, { duration: .8 });
     }
   }
   function deselect() {
