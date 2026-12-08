@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mockup · Does the preview say "pull up for more"?</title>
+<!-- Design mockup (Dec 7, 2026): four ways for the beach preview in the Beaches sheet to show that the full report is
+     one pull away. Every sheet works: drag it up or tap it to open the full report (index.html in embed mode, which shows
+     Dockweiler for every beach for now), then X or drag the top strip down to go back.
+       A           closed glass panel, no cue (relies on the grabber line only)
+       A + line    a small "Full report" line under the panel
+       A + nudge   the sheet rises ~22px and settles once, the first time it comes into view (Apple's teaching hint)
+       A5          open-bottom panel; the report's first two tiles start below and are cut off by the sheet's edge
+     Text sizes match the Beaches list. Every number is a placeholder. No gauge morph here, just a crossfade. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  color-scheme: dark;
+  --text: "Geist", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --app-text: #f5f5f7; --app-text-2: rgba(255,255,255,.85); --app-dim: rgba(245,245,247,.55);
+  --app-hairline: rgba(255,255,255,.16);
+  --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;
+  --edge: #0a1a26;
+  --short: 270px;   /* the sheet's height with the list at 3 rows, measured on the map page */
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--edge); color: var(--app-text); font-family: var(--text); padding: 16px 0 60px;
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+h1.page { font: 300 22px/28px var(--text); margin: 0 20px 4px; }
+.intro { font: 400 13px/18px var(--text); color: var(--app-dim); margin: 0 20px 10px; }
+.intro b { font-weight: 500; color: var(--app-text-2); }
+.mono { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
+.dim { color: var(--app-dim); }
+
+.seg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 20px 18px; }
+.seg .k { font: 400 9px/12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-dim); width: 54px; }
+.seg button { height: 28px; padding: 0 11px; border-radius: 999px; font: 400 12px/16px var(--text); background: rgba(255,255,255,.08); }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,.62); color: #0a1a26; font-weight: 500; }
+
+.opt { margin: 0 0 28px; }
+.label { display: flex; align-items: flex-start; gap: 10px; margin: 0 20px 8px; }
+.label .t { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.label b { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+.label span { font: 400 13px/18px var(--text); color: var(--app-dim); }
+.replay { flex: none; height: 26px; padding: 0 10px; border-radius: 999px; font: 400 12px/16px var(--text); background: rgba(255,255,255,.08); }
+
+/* one phone-sized piece of map with the sheet at its bottom. The sheet can be pulled up to fill the stage. */
+.stage { position: relative; height: 600px; max-width: 430px; margin: 0 auto; overflow: hidden; }
+.stage .map { position: absolute; inset: 0; background: var(--edge); }
+.stage .map .leaflet-tile-pane { filter: saturate(.9) brightness(.8) contrast(1.08); }
+.tray {
+  position: absolute; left: 10px; right: 10px; bottom: 0; height: var(--short); z-index: 500;
+  border-radius: 32px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62));
+  border: 1px solid rgba(255,255,255,.16);
+  backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
+}
+.grabline { position: absolute; z-index: 4; left: 50%; top: 7px; width: 54px; height: 4px; margin-left: -27px;
+  border-radius: 2px; background: rgba(255,255,255,.32); pointer-events: none; }
+
+/* the preview: fills the sheet's short height, drags and taps open the report */
+.prev { position: absolute; z-index: 2; left: 0; right: 0; top: 0; height: var(--short); padding: 18px 18px 16px;
+  display: flex; flex-direction: column; gap: 12px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+/* the full report, faded in as the sheet rises */
+.rep { position: absolute; z-index: 1; inset: 0; opacity: 0; pointer-events: none; }
+.rep iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.grab { position: absolute; z-index: 3; left: 0; right: 0; top: 0; height: 40px; touch-action: none; display: none; }
+.tray.up .grab { display: block; }
+.rclose { position: absolute; z-index: 5; top: 16px; right: 16px; opacity: 0; pointer-events: none; }
+
+.head { display: flex; align-items: flex-start; gap: 10px; }
+.head .t { flex: 1; min-width: 0; }
+.head .name { font: 300 22px/28px var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head .sub { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }
+.x { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.big { font: 400 16px/21px var(--text); }
+.small { font: 400 12px/16px var(--text); }
+.bubble { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; background: rgba(255,255,255,.14); flex: none; }
+
+.gauge { position: relative; flex: none; }
+.gauge canvas { position: absolute; left: -16px; top: -16px; }
+.gauge .w { position: absolute; left: 0; right: 0; display: flex; justify-content: center; color: var(--app-text); }
+.gauge .w svg { display: block; overflow: visible; }
+.gauge .lbl { position: absolute; left: 0; right: 0; text-align: center; font-size: 8px; line-height: 10px; color: var(--app-dim); }
+.nodata .gauge .w { color: var(--app-dim); }
+
+/* the glass panel (same as the report's cards) */
+.box { border-radius: 20px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }
+.body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
+.msg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.adv { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.adv i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-dim); flex: none; }
+
+/* A + line: a small "Full report" line under the panel */
+.more { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px 0 -4px; color: var(--app-dim);
+  font: 400 12px/16px var(--text); }
+
+/* A5: the panel's bottom is open and runs off the sheet's edge; the report's first two tiles start inside it */
+.v-a5 .prev { padding-bottom: 0; }
+.v-a5 .body { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 12px;
+  border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.v-a5 .row { display: flex; align-items: center; gap: 14px; }
+.v-a5 .slice > .mono { font-size: 11px; color: var(--app-dim); padding: 0 2px; }
+.v-a5 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.v-a5 .tile { border-radius: 16px; padding: 10px 12px; min-height: 80px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }
+.v-a5 .tile .top { display: flex; align-items: center; justify-content: space-between; }
+.v-a5 .tile .top .mono { font-size: 10px; letter-spacing: .06em; }
+.v-a5 .tile .v { font: 300 26px/30px var(--text); margin-top: 6px; }
+.v-a5 .tile .v small { font-size: 12px; color: var(--app-dim); margin-left: 3px; }
+</style>
+</head>
+<body data-b="dockweiler">
+<h1 class="page">Pull up for more?</h1>
+<p class="intro">Four ways for the beach preview to show there's a full report above it. Each sheet works: drag it up or tap it, then X or drag the top down. The report inside is Dockweiler's for every beach for now.</p>
+<p class="intro"><b>Quick test:</b> hand someone the phone on one option and ask "How big are the waves here?" Watch whether they find the full report.</p>
+<div class="seg" id="segB"><span class="k">Beach</span>
+  <button data-v="dockweiler" aria-pressed="true">Dockweiler</button>
+  <button data-v="malibu" aria-pressed="false">Malibu</button>
+  <button data-v="smp" aria-pressed="false">Santa Monica Pier</button>
+  <button data-v="elseg" aria-pressed="false">El Segundo</button>
+</div>
+<div id="opts"></div>
+
+<script>
+const BEACHES = {
+  dockweiler: { name: 'Dockweiler', dist: '0.4 mi', s: 'caution', g: .55, reason: 'Bacteria elevated after rain.',
+    advice: 'Wait 24–48 hours before swimming.',
+    f: [['72h Rain', '1.2″', '', 'down'], ['Waves', '4–5', 'ft', 'down'], ['UV', '7', 'High', 'up'], ['Tide', '3.2', 'ft', 'flat']] },
+  malibu: { name: 'Malibu Surfrider', dist: '15.6 mi', s: 'good', g: .84, reason: 'Clean water, dry week.',
+    advice: 'Good for swimming today.',
+    f: [['72h Rain', '0″', '', 'flat'], ['Waves', '2–3', 'ft', 'flat'], ['UV', '8', 'High', 'up'], ['Tide', '3.0', 'ft', 'flat']] },
+  smp: { name: 'Santa Monica Pier', dist: '6.4 mi', s: 'poor', g: .12, reason: 'Runoff near the pier after rain.',
+    advice: 'Avoid swimming today.',
+    f: [['72h Rain', '1.4″', '', 'down'], ['Waves', '5–6', 'ft', 'down'], ['UV', '3', 'Mod', 'flat'], ['Tide', '4.1', 'ft', 'down']] },
+  elseg: { name: 'El Segundo', dist: '1.6 mi', s: 'nodata', g: 0, reason: 'No recent sample.', stale: 'No update since Nov 12',
+    advice: 'Check the county site before swimming.',
+    f: [['72h Rain', '—', '', ''], ['Waves', '—', '', ''], ['UV', '—', '', ''], ['Tide', '—', '', '']] },
+};
+const WORD = { good: 'Good', caution: 'Caution', poor: 'Poor', nodata: 'No data' };
+const ARROW = {
+  down: '<path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7"/>',
+  up: '<path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5"/>',
+  flat: '<path d="M2.5 6H9.5"/>',
+};
+const arrow = (d, size = 10) => d ? `<svg width="${size}" height="${size}" viewBox="0 0 12 12" fill="none" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARROW[d]}</svg>` : '';
+const bubble = d => d ? `<span class="bubble">${arrow(d)}</span>` : '';
+const pill = s => `<span class="spill"><span class="sdot${s === 'nodata' ? ' hollow' : ''}" style="background:var(--${s})"></span><span class="mono">${WORD[s]}</span></span>`;
+const X = '<span class="x" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></span>';
+const head = (b, sub) => `<div class="head"><div class="t"><div class="name">${b.name}</div><div class="sub">${b.stale || sub}</div></div>${X}</div>`;
+
+// ---------- dot-matrix word, same 5×7 round-dot letters as the report ----------
+const GLYPHS = {
+  A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+  C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+  D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+  G: ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+  I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
+  N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+  O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+  P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+  R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+  T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+  U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+  ' ': ['...','...','...','...','...','...','...'],
+};
+function matrix(text, pitch) {
+  const r = pitch * .39, chars = [...text.toUpperCase()];   // same dot-to-gap ratio as the report (2.0 / 5.1)
+  let c0 = 0, dots = '';
+  chars.forEach((ch, i) => {
+    const g = GLYPHS[ch] || GLYPHS[' '], x0 = c0;
+    g.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '#') dots += `<circle cx="${(r + (x0 + x) * pitch).toFixed(2)}" cy="${(r + y * pitch).toFixed(2)}" r="${r.toFixed(2)}"/>`;
+    }));
+    c0 += g[0].length + (i < chars.length - 1 ? 1 : 0);
+  });
+  const w = (c0 - 1) * pitch + r * 2, h = 6 * pitch + r * 2;
+  return `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" fill="currentColor" aria-hidden="true">${dots}</svg>`;
+}
+
+// ---------- gauge: the report's horseshoe, k = size relative to the report's (1 = full size) ----------
+const RED = [255, 69, 58], YEL = [255, 214, 10], GRN = [48, 209, 88];
+const STEP = 360 / 46, A0 = 270 - (STEP / 2 + 17 * STEP), SPAN = 2 * (STEP / 2 + 17 * STEP);
+const STOPS = [[0, RED], [.12, RED], [.40, YEL], [.58, YEL], [.82, GRN], [1, GRN]];
+const rgb = c => `rgb(${c})`, ang = p => (A0 + SPAN * p) * Math.PI / 180;
+const dpr = devicePixelRatio || 1;
+function drawGauge(cv, k, f, s) {
+  const pad = 16, W = 278 * k + pad * 2, H = 243 * k + pad * 2;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const CX = pad + 139 * k, CY = pad + 139 * k, R = 130 * k, SW = Math.max(18 * k, 4.3);
+  const arc = (p0, p1, style, a) => { if (p1 - p0 < .001) return; ctx.save(); ctx.globalAlpha = a; ctx.lineWidth = SW;
+    ctx.lineCap = 'round'; ctx.strokeStyle = style; ctx.beginPath(); ctx.arc(CX, CY, R, ang(p0), ang(p1)); ctx.stroke(); ctx.restore(); };
+  if (s === 'nodata') { arc(0, 1, '#f5f5f7', .14); return; }
+  let paint = rgb(s === 'good' ? GRN : s === 'poor' ? RED : YEL);
+  if (ctx.createConicGradient) {
+    paint = ctx.createConicGradient(ang(0), CX, CY);
+    for (const [p, c] of STOPS) paint.addColorStop(p * SPAN / 360, rgb(c));
+    paint.addColorStop(SPAN / 360 + .04, rgb(GRN)); paint.addColorStop(.97, rgb(RED)); paint.addColorStop(1, rgb(RED));
+  }
+  arc(0, 1, paint, .14); arc(0, f, paint, 1);
+  const x = CX + R * Math.cos(ang(f)), y = CY + R * Math.sin(ang(f));
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 2 + 5 * k; ctx.shadowOffsetY = 1 + k;
+  ctx.fillStyle = '#f5f5f7'; ctx.beginPath(); ctx.arc(x, y, Math.max(13 * k, 3.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+// gauge markup; the word is centred on the ring's centre, like the report. label = the small "Water quality" line above it
+const gauge = (b, k, pitch, label) => `<div class="gauge" data-k="${k}" style="width:${278 * k}px;height:${243 * k}px">
+  <canvas aria-hidden="true"></canvas>
+  ${label ? `<div class="lbl mono" style="top:${139 * k - 3.5 * pitch - 14}px">Water quality</div>` : ''}
+  <div class="w" style="top:${139 * k - 3.3 * pitch}px">${matrix(WORD[b.s], pitch)}</div></div>`;
+
+// ---------- the four options ----------
+const MSG = b => `<div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div>
+  <div class="adv small dim"><i></i>No active advisories</div></div>`;
+const OPTIONS = [
+  ['a', 'A · No cue', 'Closed panel. Only the grabber line says the sheet moves',
+    b => `${head(b, b.dist)}<div class="box body">${gauge(b, .42, 1.8)}${MSG(b)}</div>`],
+  ['line', 'A + Full report line', 'A small line under the panel says what\'s above',
+    b => `${head(b, b.dist)}<div class="box body">${gauge(b, .42, 1.8)}${MSG(b)}</div>
+      <div class="more">${arrow('up', 10)}Full report</div>`],
+  ['nudge', 'A + nudge', 'The first time it appears, the sheet rises a little and settles back',
+    b => `${head(b, b.dist)}<div class="box body">${gauge(b, .42, 1.8)}${MSG(b)}</div>`],
+  ['a5', 'A5 · Report starts below', 'Open-bottom panel; the report\'s first tiles are cut off by the edge',
+    b => `${head(b, b.dist)}<div class="box body"><div class="row">${gauge(b, .44, 1.9)}${MSG(b)}</div>
+      <div class="slice"><div class="mono">Today’s report</div>
+        <div class="tiles">${b.f.slice(0, 2).map(([l, v, u, d]) => `<div class="tile"><div class="top"><span class="mono">${l}</span>${bubble(d)}</div>
+          <div class="v">${v}${u ? `<small>${u}</small>` : ''}</div></div>`).join('')}</div></div></div>`],
+];
+
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const XBTN = '<button class="x rclose" type="button" aria-label="Close the report"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>';
+document.getElementById('opts').innerHTML = OPTIONS.map(([k, name, note]) => `
+  <section class="opt">
+    <div class="label"><div class="t"><b>${name}</b><span>${note}</span></div>
+      ${k === 'nudge' ? '<button class="replay" type="button" id="replay">Replay nudge</button>' : ''}</div>
+    <div class="stage" id="s-${k}"><div class="map" id="m-${k}"></div>
+      <div class="tray v-${k}">
+        <div class="grabline"></div>
+        <div class="rep"><iframe src="report.html?embed" loading="lazy" title="Full report" tabindex="-1"></iframe></div>
+        <div class="grab"></div>
+        <div class="prev" role="button" tabindex="0" aria-label="Open the full report"></div>
+        ${XBTN}
+      </div></div>
+  </section>`).join('');
+OPTIONS.forEach(([k]) => {
+  const m = L.map('m-' + k, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
+    doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false });
+  L.tileLayer(TILES, { maxZoom: 18 }).addTo(m);
+  m.setView([33.935, -118.4385], 14, { animate: false });
+});
+
+function render() {
+  const b = BEACHES[document.body.dataset.b];
+  OPTIONS.forEach(([k, , , fn]) => {
+    const p = document.querySelector(`#s-${k} .prev`);
+    p.innerHTML = fn(b);
+    p.classList.toggle('nodata', b.s === 'nodata');
+    p.querySelectorAll('.gauge').forEach(g => drawGauge(g.querySelector('canvas'), +g.dataset.k, b.g, b.s));
+  });
+}
+document.getElementById('segB').addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn) return;
+  document.querySelectorAll('#segB button').forEach(x => x.setAttribute('aria-pressed', x === btn));
+  document.body.dataset.b = btn.dataset.v; render();
+});
+document.fonts.ready.then(render); render();
+
+// ---------- each sheet: drag or tap to open the report, X or drag down to close ----------
+const clamp = x => Math.min(1, Math.max(0, x));
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sheets = {};
+OPTIONS.forEach(([k]) => {
+  const stage = document.getElementById('s-' + k), tray = stage.querySelector('.tray');
+  const prev = tray.querySelector('.prev'), rep = tray.querySelector('.rep'), xb = tray.querySelector('.rclose');
+  const LO = 270, HI = () => stage.clientHeight - 16;
+  let h = LO, up = false, raf = 0, drag = null;
+  function apply(v) {
+    h = v; tray.style.height = v + 'px';
+    const p = clamp((v - LO) / (HI() - LO));
+    prev.style.opacity = 1 - clamp(p / .35);
+    prev.style.pointerEvents = p > .2 ? 'none' : '';
+    rep.style.opacity = clamp((p - .2) / .7);
+    rep.style.pointerEvents = p > .95 ? 'auto' : 'none';
+    xb.style.opacity = clamp((p - .3) / .4);
+    xb.style.pointerEvents = p > .5 ? 'auto' : 'none';
+  }
+  // glide to a height: fast start, soft landing (like the map's sheet)
+  function to(target, dur = 500, done) {
+    cancelAnimationFrame(raf);
+    if (still) { apply(target); done && done(); return; }
+    const from = h, t0 = performance.now();
+    (function step(now) {
+      const u = clamp((now - t0) / dur), e = 1 - Math.pow(1 - u, 4);
+      apply(from + (target - from) * e);
+      if (u < 1) raf = requestAnimationFrame(step); else done && done();
+    })(t0);
+  }
+  function snap(open) {
+    up = open; tray.classList.toggle('up', open);
+    if (!open) { try { rep.querySelector('iframe').contentWindow.scrollTo(0, 0); } catch {} }
+    to(open ? HI() : LO);
+  }
+  function down(e) {
+    cancelAnimationFrame(raf);
+    drag = { y0: e.clientY, h0: h, moved: false, last: [[e.clientY, e.timeStamp]] };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e) {
+    if (!drag) return;
+    const dy = drag.y0 - e.clientY;
+    if (Math.abs(dy) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    let v = drag.h0 + dy;
+    if (v < LO) v = LO - Math.pow(LO - v, .7);          // rubber band past the ends
+    if (v > HI()) v = HI() + Math.pow(v - HI(), .7);
+    apply(v);
+    drag.last.push([e.clientY, e.timeStamp]); if (drag.last.length > 5) drag.last.shift();
+  }
+  function release(e) {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.moved) { if (!up) snap(true); return; }     // a tap opens it
+    const [y1, t1] = d.last[0], [y2, t2] = d.last[d.last.length - 1];
+    const vel = (y1 - y2) / Math.max(t2 - t1, 1);        // px per ms, positive = moving up
+    snap(Math.abs(vel) > .3 ? vel > 0 : h > (LO + HI()) / 2);
+  }
+  [prev, tray.querySelector('.grab')].forEach(el => {
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+  });
+  prev.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); snap(true); } });
+  xb.addEventListener('click', () => snap(false));
+  apply(LO);
+  sheets[k] = { nudge() { if (up || drag) return; to(LO + 22, 280, () => to(LO, 520)); } };
+});
+
+// A + nudge: plays once, the first time the sheet is fully in view (and again with Replay)
+const nudgeStage = document.getElementById('s-nudge');
+const io = new IntersectionObserver(entries => {
+  if (entries.some(en => en.isIntersecting)) { io.disconnect(); setTimeout(() => sheets.nudge.nudge(), 600); }
+}, { threshold: .95 });
+io.observe(nudgeStage);
+document.getElementById('replay').onclick = () => sheets.nudge.nudge();
+</script>
+</body>
+</html>

@@ -3,845 +3,812 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#c6d6e4">
-<title>Current · Dockweiler State Beach</title>
+<meta name="theme-color" content="#0a1a26">
+<title>Current · Beaches</title>
+<!-- open the connection to the satellite tile server early, so the first tiles arrive sooner -->
+<link rel="preconnect" href="https://server.arcgisonline.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500&display=swap">
+<!-- Leaflet: a small open-source map library. It draws the map tiles and handles drag and pinch-zoom. -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-/* Current app · Caution prototype for phone testing.
-   Opens with the dot animation from opening-animation.html, then the full report from the Figma
-   mockup "Homepage · Styled mockup (Caution)". Single dark look by choice. All values are placeholders. */
+/* Current · Beaches map experiment (Dec 5, 2026).
+   Style inspiration: a transit-app concept with a satellite map, frosted cards over it, a glowing
+   marker with a halo and a bottom card. Here the bottom card is the list of the bay's beaches.
+   No bottom tab bar: on a website it would fight Safari's own toolbar, so the map uses the report's top bar.
+   All statuses and numbers are placeholders, not real samples. */
 :root {
   color-scheme: dark;
   --text: "Geist", "Helvetica Neue", Arial, sans-serif;
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  /* tokens from the Figma design system */
-  --app-text: #f5f5f7;                       /* text/primary */
-  --app-text-2: rgba(255, 255, 255, 0.85);   /* text/secondary */
-  --app-dim: rgba(245, 245, 247, 0.55);      /* supporting text */
-  --app-glass-strong: rgba(255, 255, 255, 0.18);
-  --app-glass-stroke: rgba(255, 255, 255, 0.10);
-  --app-hairline: rgba(255, 255, 255, 0.18);
-  --good: #30d158; --caution: #ffd60a; --poor: #ff453a;
+  --app-text: #f5f5f7;
+  --app-text-2: rgba(255, 255, 255, 0.85);
+  --app-dim: rgba(245, 245, 247, 0.55);
+  --app-hairline: rgba(255, 255, 255, 0.16);
+  --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;
+  /* frosted glass over the map: the blur picks up the green and blue of the photo underneath */
+  --frost: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.07));
+  --frost-stroke: rgba(255,255,255,.16);
+  --frost-blur: blur(22px) saturate(1.5);
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; }
-html, body { overscroll-behavior: none; } /* no rubber-band stretch at the top or bottom, so the menu bar stays put */
-*, *::before, *::after { touch-action: manipulation; } /* no double-tap zoom: touch-action isn't inherited, so it goes on every element */
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* --edge: the color Safari fills its strips with (it takes the page's background color), and the color the map
+   fades into at its very top and bottom, so the strips and the map meet without a visible line */
+:root { --edge: #0a1a26; } /* dark navy sampled from the ocean on the map (Dec 6); was #4b5354 light grey, and #0c100f before that */
+html { background: var(--edge); }
 body {
-  position: relative; display: flow-root; /* the backdrop can cover the whole page; flow-root stops the sheet's top margin leaking out */
-  min-height: 100vh;
-  background: #d1cfcc; /* the backdrop's last color */
-  color: var(--app-text);
-  font-family: var(--text);
-  -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent;
+  background: var(--edge); color: var(--app-text); font-family: var(--text); /* Safari fills both strips with this */
+  -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent;
 }
-/* Not pinned to the screen: Safari tints its top and bottom bars with the color of anything
-   pinned to the edges, which made solid grey bands. Scrolling with the page lets the design show
-   under the clock and behind the address bar.
-   It spans the whole page like the Figma frame, so the sky fades into brown behind the sheet as you scroll. */
-.backdrop {
-  position: absolute; inset: 0; z-index: 0;
-  background:
-    /* top edge fades into one flat sky color, the same color Safari fills the strip under the clock with,
-       so there is no line where Safari's strip meets the page */
-    linear-gradient(180deg, #c6d6e4 0px, rgba(198,214,228,0) 90px),
-    /* values copied from the Figma mockup frame's fills */
-    radial-gradient(31.25% 12.5% at 0% 0%, rgba(216,232,246,.95), rgba(216,232,246,0) 100%),
-    radial-gradient(31.25% 12.5% at 100% 0%, rgba(207,226,244,.9), rgba(207,226,244,0) 100%),
-    linear-gradient(180deg, #a8b5c2 0%, #878e95 30%, #787570 58%, #a8a6a1 82%, #d1cfcc 100%);
+/* no double-tap page zoom on anything over the map (touch-action isn't inherited, so it goes on every element).
+   The map itself is left alone: the map library handles its own pinch and double-tap zoom. */
+.menubar, .menubar *, .tools, .tools *, .tray, .tray * { touch-action: manipulation; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; }
+.mono { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
+.dim { color: var(--app-dim); }
+.frost {
+  background: var(--frost); border: 1px solid var(--frost-stroke);
+  backdrop-filter: var(--frost-blur); -webkit-backdrop-filter: var(--frost-blur);
 }
-.page { position: relative; z-index: 1; max-width: 430px; margin: 0 auto; }
 
-/* menu bar: fixed, no background; switches to white once the sheet is under it */
+/* ---------- the map ---------- */
+/* The map fills exactly the visible page area. Making it taller (to reach under Safari's bars) didn't work:
+   Safari keeps those strips, and the extra height only let the page itself stretch up and down. */
+#map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: var(--edge); }
+/* the satellite photo is toned down a little so the frosted cards and status lights stand out */
+#map .leaflet-tile-pane { filter: saturate(.9) brightness(.8) contrast(1.08); }
+/* soft dark fade at the top (under the clock) and bottom (under the cards) */
+.shade {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 400;
+  background:
+    /* top and bottom: start as the solid strip color right at the edge, then fade out into the photo */
+    linear-gradient(0deg, #0a1a26 0, rgba(10,26,38,.86) 18px, rgba(10,26,38,.68) 36px, rgba(10,26,38,.5) 54px, rgba(10,26,38,.33) 74px, rgba(10,26,38,.19) 94px, rgba(10,26,38,.08) 116px, rgba(10,26,38,.02) 136px, rgba(10,26,38,0) 170px);
+}
+/* TRY-OUT (Dec 6): lighter frosted glass along the top edge instead of the dark fade.
+   The map behind it is blurred and washed with a light grey that starts solid at the very top, in the same
+   color as Safari's strip (--edge, the page's background), and fades out by 150px. The bottom edge matches.
+   Both the grey and the blur fade in eased steps (fast near the edge, slow near the photo), so there is no
+   visible point where the frost starts. */
+.top-frost {
+  position: absolute; left: 0; right: 0; top: 0; height: 150px; z-index: 450; pointer-events: none;
+  background: linear-gradient(180deg, #0a1a26 0, rgba(10,26,38,.86) 18px, rgba(10,26,38,.68) 36px, rgba(10,26,38,.5) 54px, rgba(10,26,38,.33) 74px, rgba(10,26,38,.19) 94px, rgba(10,26,38,.08) 116px, rgba(10,26,38,.02) 136px, rgba(10,26,38,0) 150px);
+  backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
+          mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
+}
+/* soft blur along the bottom edge: the map behind it gets blurrier toward the bottom, then meets Safari's strip */
+.edge-blur {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 150px; z-index: 450; pointer-events: none;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(0deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
+          mask-image: linear-gradient(0deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
+}
+.leaflet-control-attribution {
+  background: none !important; color: rgba(245,245,247,.45) !important;
+  font: 400 8px/10px var(--text) !important; text-shadow: 0 1px 2px #000;
+}
+.leaflet-control-attribution a { color: inherit !important; }
+.leaflet-bottom.leaflet-right { bottom: calc(env(safe-area-inset-bottom, 0px) + 2px); }
+
+/* ---------- menu bar: the same Beaches · logo · About bar as the report (its dark version) ---------- */
 .menubar {
-  position: fixed; z-index: 5; left: 50%; transform: translateX(-50%);
+  position: fixed; z-index: 600; left: 50%; transform: translateX(-50%);
   top: calc(env(safe-area-inset-top, 0px) + 12px);
   width: 100%; max-width: 430px; height: 44px;
   display: flex; align-items: center; justify-content: space-between; padding: 0 20px;
 }
 .menubar .pill {
   height: 44px; padding: 0 18px; border-radius: 999px; display: flex; align-items: center;
-  background: rgba(255,255,255,.28); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
-  font: 400 13px/18px var(--text); color: #000; transition: color .18s, background .18s;
-  border: 0; cursor: default; text-decoration: none;
+  background: rgba(255,255,255,.14); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  font: 400 13px/18px var(--text); color: var(--app-text); text-decoration: none;
 }
-a.pill { cursor: pointer; }
-.menubar .logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); }
-.menubar .logo circle { fill: #000; transition: fill .18s; }
-.menubar.on-dark .pill { color: var(--app-text); background: rgba(255,255,255,.14); }
-.menubar.on-dark .logo circle { fill: var(--app-text); }
-/* pull to refresh: the logo stretches downward from its top edge, and follows the finger with no color delay */
-.menubar .logo { transform-origin: 50% 0; }
-.menubar .logo.pulling circle { transition: none; }
+/* the page you're on: milky glass (62% white) with a bright edge and navy text, so it clearly reads as selected
+   while staying glass like the rest of the bar (option C in mockup-map-pill.html, chosen Dec 7) */
+.menubar .pill[aria-current="page"] {
+  background: rgba(255,255,255,.62); border: 1px solid rgba(255,255,255,.3); /* soft edge, toned down from .8 */ color: #0a1a26; font-weight: 500;
+  backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
+}
+.menubar .logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); display: block; }
+.menubar .logo circle { fill: var(--app-text); }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; }
 
-/* glass sheet */
-.sheet {
-  --glow: 255, 214, 10;
-  --glow-o: 0;
-  position: relative;
-  margin: calc(env(safe-area-inset-top, 0px) + 84px) 12px calc(12px + env(safe-area-inset-bottom, 0px));
-  padding: 33px 25px 40px;
-  border-radius: 40px; /* rounded at the bottom too, so the glow ends in curves instead of being cut off */
-  background: linear-gradient(180deg, rgba(92,97,105,.72), rgba(92,97,105,.86));
-  backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
-  /* outline drawn as an inside shadow under the glow (like Figma's inside stroke), not a CSS border:
-     a border sat outside the glow and showed as a thin dark grey ring */
-  box-shadow:
-    inset 0 0 30px rgba(var(--glow), calc(.6 * var(--glow-o))),
-    inset 0 0 8px rgba(var(--glow), calc(.75 * var(--glow-o))),
-    inset 0 0 0 1px var(--app-glass-stroke);
-  display: flex; flex-direction: column; gap: 28px;
+/* ---------- show-all button (zoom is by pinching, so no + / - buttons) ---------- */
+.tools {
+  position: fixed; z-index: 600;
+  /* bottom right above the Beaches card, placed like Apple Maps' buttons: inset 12px further in than the
+     card's right edge, and 16px above the card. `bottom` is set by the script from the card's height. */
+  right: calc(max(10px, (100% - 440px) / 2) + 12px);
+  bottom: 300px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.tools .round { width: 44px; height: 44px; } /* same size as Apple Maps' round buttons */
+.tools .round svg { display: block; width: 24px; height: 24px; }
+.tools .round[aria-pressed="true"] { background: rgba(245,245,247,.92); color: #000; }
+.tools .gap { flex: 1; }
+
+/* ---------- beach markers: a frosted circle with a glowing status light inside ---------- */
+.pin-wrap { background: none; border: 0; }
+.pin {
+  --c: var(--nodata);
+  position: relative; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.22));
+  border: 1px solid rgba(255,255,255,.28);
+  backdrop-filter: blur(10px) saturate(1.4); -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  box-shadow: 0 4px 14px rgba(0,0,0,.35);
+  transition: transform .25s cubic-bezier(.2,.8,.2,1);
+}
+.pin i {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--c);
+  box-shadow: 0 0 6px var(--c), 0 0 16px var(--c);
+}
+/* no data: a hollow grey ring and no glow, so it never reads as a status color */
+.pin.s-nodata i { background: none; border: 2px solid var(--c); box-shadow: none; width: 11px; height: 11px; }
+.pin.s-good { --c: var(--good); }
+.pin.s-caution { --c: var(--caution); }
+.pin.s-poor { --c: var(--poor); }
+/* selected: bigger, with a soft halo in the status color, like the reference's accident marker */
+.pin.on { transform: scale(1.35); }
+.pin.on::before, .pin.on::after {
+  content: ""; position: absolute; inset: -10px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c) 38%, transparent) 0, transparent 70%);
+  z-index: -1; animation: halo 2.4s ease-out infinite;
+}
+.pin.on::after { animation-delay: 1.2s; }
+.pin.s-nodata.on::before, .pin.s-nodata.on::after { background: radial-gradient(circle, rgba(245,245,247,.25) 0, transparent 70%); }
+@keyframes halo { from { transform: scale(.6); opacity: 1; } to { transform: scale(1.9); opacity: 0; } }
+
+.spill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.spill .sdot { width: 7px; height: 7px; border-radius: 50%; }
+.spill .sdot.hollow { background: none !important; border: 1.5px solid var(--nodata); }
+.spill .mono { color: var(--app-text); font-size: 10px; }
+
+/* ---------- bottom tray: bay overview, expands into the list of beaches ---------- */
+.tray {
+  position: fixed; z-index: 700; left: 10px; right: 10px;
+  bottom: env(safe-area-inset-bottom, 0px); /* sits right on the line where Safari's bottom strip begins */
+  max-width: 440px; margin: 0 auto;
+  border-radius: 32px; padding: 18px 18px 0; /* the list runs to the card's bottom edge; the card's outline clips it */
+  background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62));
+  border: 1px solid var(--frost-stroke);
+  backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  display: flex; flex-direction: column; gap: 12px;
   overflow: hidden;
-  min-height: calc(100vh - 84px);
+  /* height is set by the script: the card opens at its short size and can be dragged up to fill most of the
+     screen, like the sheet in Apple Maps */
 }
-.mono { font: 400 12px/16px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
-.daterow { display: flex; align-items: center; justify-content: space-between; }
-.daterow .left { display: flex; align-items: center; gap: 10px; }
-.daterow .sq { width: 7px; height: 7px; border-radius: 1.5px; background: var(--app-text-2); }
-.beach-block { display: flex; flex-direction: column; gap: 6px; }
-.beach { font: 400 28px/34px var(--text); margin: 0; }
-
-.status { display: flex; flex-direction: column; gap: 20px; }
-/* the hero is drawn at 328 × 272 and scaled down on narrow phones */
-.hero-fit { position: relative; width: 100%; }
-.hero { position: absolute; top: 0; width: 328px; height: 272px; transform-origin: 0 0; }
-.hero canvas { position: absolute; left: -36px; top: -36px; width: 400px; height: 344px; pointer-events: none; }
-.hero .word {
-  position: absolute; left: 0; right: 0; top: 135px; height: 48px; display: flex; align-items: center; justify-content: center;
-  color: var(--app-text); will-change: filter, opacity, transform;
+/* after you let go, the card glides to the nearest size (short or tall). Apple-like ease: fast start, soft landing */
+.tray.snap { transition: height .5s cubic-bezier(.32, .72, 0, 1); }
+.tray h1 { font: 300 22px/28px var(--text); margin: 0; }
+/* one update time for the whole map: the prediction runs for every beach at once, so it is said here once,
+   not on each card. A card only gets a line under its name when that beach is out of step (see b.stale). */
+.tray .updated { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }
+/* the short line at the top that shows the card can be pulled up; tapping it also opens or closes the card */
+.grabber {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: 72px; height: 18px; padding: 0; border: 0; background: none; cursor: grab;
 }
-.hero .word svg { display: block; overflow: visible; }
-.hero .ring-label { position: absolute; left: 0; right: 0; top: 113px; text-align: center; }
-.hero .loading { position: absolute; left: 0; right: 0; top: 151px; text-align: center; }
-.message { display: flex; flex-direction: column; gap: 8px; }
-.reason { font: 400 17px/24px var(--text); }
-.advice { font: 600 17px/24px var(--text); }
-.updated { font: 400 13px/18px var(--text); color: var(--app-text-2); }
-
-/* cards */
-.cards { display: flex; flex-direction: column; gap: 12px; }
-.glass {
-  background: var(--app-glass-strong); border: 1px solid var(--app-glass-stroke);
-  backdrop-filter: blur(40px); -webkit-backdrop-filter: blur(40px);
+.grabber::before {
+  /* measured from the Apple Maps screenshot: about 54 x 4 pt */
+  content: ""; position: absolute; left: 9px; right: 9px; top: 7px; height: 4px; border-radius: 2px;
+  background: rgba(255,255,255,.32);
 }
-.card { border-radius: 24px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
-.card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 16px; }
-.dim { color: var(--app-dim); }
-.dim b, .bright { color: var(--app-text); font-weight: 500; }
-.hair { height: 1px; background: var(--app-hairline); }
-.kv { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 400 15px/20px var(--text); }
-.kv .k { color: var(--app-text-2); }
-.arrow { flex: none; display: block; }
+/* while the card is pulled up, the show-all button steps out of the way */
+.tools { transition: opacity .2s; }
+body.sheet-up .tools { opacity: 0; pointer-events: none; }
 
-.card.advisories { gap: 8px; } /* title and status line sit closer than on other cards (14px), so this short card is less tall */
-.advisory { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.advisory .adot { width: 8px; height: 8px; border-radius: 50%; background: rgba(245,245,247,.7); flex: none; }
-.advisory .main { font: 500 15px/20px var(--text); }
-.advisory .when { font: 400 13px/18px var(--text); }
-
-.report-label { padding: 0 4px; }
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tile { border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 10px; min-height: 178px; min-width: 0; }
-.tile .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.tile .head .mono { font-size: 11px; letter-spacing: .06em; }
-.bubble {
-  width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center;
-  background: var(--app-glass-strong); border: 1px solid rgba(245,245,247,.3);
+/* the list scrolls inside the card; its bottom edge fades out so it's clear there's more below */
+.list {
+  position: relative; /* so each row's position is measured from the top of the list, for scrolling it to the top */
+  flex: 1 1 auto; min-height: 0; overflow-y: hidden; overscroll-behavior: contain; /* fills the card; scrolls only when the card is pulled up */
+  display: flex; flex-direction: column; margin: 0 -18px; padding: 0 0 16px; /* edge to edge of the card; 16px after the last beach so its highlight clears the rounded corners */
+  scrollbar-width: none; /* no scrollbar on the right */
 }
-.value { display: flex; align-items: baseline; gap: 4px; }
-.value .num { font: 300 34px/40px var(--text); }
-.value .unit { font: 400 14px/18px var(--text); color: var(--app-text-2); }
-.tile .spacer { flex: 1; }
-.tile .desc { font: 400 12px/16px var(--text); margin: 0; } /* was 13px/18px */
-
-.reading { display: flex; align-items: flex-end; gap: 10px; }
-.reading .num { font: 300 44px/48px var(--text); font-variant-numeric: tabular-nums; }
-.reading .units { padding-bottom: 6px; font: 400 13px/17px var(--text); }
-.reading .units div:first-child { color: var(--app-text-2); }
-.line { position: relative; height: 20px; }
-/* the line: brightest in the middle, fading toward both ends; ::after is a blurred copy behind it for a soft glow */
-.line::before, .line::after {
-  content: ""; position: absolute; left: 0; right: 0; top: 13px; height: 1px;
-  background: linear-gradient(90deg, rgba(245,245,247,.12), rgba(245,245,247,.65) 50%, rgba(245,245,247,.12));
+.list::-webkit-scrollbar { display: none; }
+.tray.up .list { overflow-y: auto; }
+/* rows reuse the report's Nearby beaches row; the highlight runs the full width of the card, square-edged */
+.beachrow {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 18px; text-align: left;
+  width: 100%; flex: none; transition: background .2s;
 }
-.line::after { top: 12px; height: 3px; filter: blur(3px); opacity: .8; }
-/* marker: tall rounded triangle sitting on the line, which crosses it a little below its middle (line at 13px, triangle 6–19px) */
-.line svg { position: absolute; z-index: 1; top: 6px; transform: translateX(-6px); overflow: visible; }
-.sentence { font: 400 14px/19px var(--text); margin: 0; }
-
-.beachrow { display: flex; align-items: center; gap: 12px; }
+/* divider lines stay inset to the card's text edges */
+.beachrow::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 1px; background: var(--app-hairline); }
+.beachrow:last-child::after, .beachrow.on::after, .beachrow:has(+ .on)::after { display: none; }
+.beachrow.on { background: rgba(255,255,255,.10); }
 .beachrow .names { flex: 1; min-width: 0; }
-.beachrow .name { font: 400 17px/22px var(--text); }
-.beachrow .dist { font: 400 13px/18px var(--text); }
-.spill { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; }
-.spill .sdot { width: 8px; height: 8px; border-radius: 50%; }
-.spill .mono { color: var(--app-text); }
+.beachrow .name { font: 400 16px/21px var(--text); }
+.beachrow .dist { font: 400 12px/16px var(--text); color: var(--app-dim); }
 
-.seg { display: flex; gap: 4px; }
-.seg button {
-  font: 400 11px/16px var(--mono); letter-spacing: .06em; color: var(--app-text);
-  padding: 5px 10px; border-radius: 999px; border: 0; background: var(--app-glass-strong); cursor: pointer;
-}
-.seg button[aria-pressed="true"] { background: #f5f5f7; color: #000; }
-.seg button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; }
-.chart { display: flex; flex-direction: column; gap: 10px; }
-.dots { display: flex; justify-content: space-between; align-items: center; height: 12px; }
-.dots i { display: block; border-radius: 50%; flex: none; }
-.dots i.match { width: 9px; height: 9px; background: var(--app-text); }
-.dots i.miss { width: 9px; height: 9px; border: 1.5px solid var(--app-text); }
-.dots i.none { width: 3px; height: 3px; background: rgba(245,245,247,.25); }
-.axis { display: flex; justify-content: space-between; font: 400 9px/12px var(--mono); letter-spacing: .06em; color: var(--app-dim); }
-.legend { display: flex; flex-wrap: wrap; gap: 6px 12px; font: 400 12px/16px var(--text); }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend i { display: inline-grid; place-items: center; width: 8px; height: 8px; }
-.legend i::after { content: ""; border-radius: 50%; }
-.legend .l-match::after { width: 8px; height: 8px; background: var(--app-text); }
-.legend .l-miss::after { width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid var(--app-text); }
-.legend .l-none::after { width: 3px; height: 3px; background: rgba(245,245,247,.25); }
-
-.linkrow { display: flex; align-items: center; gap: 8px; min-height: 24px; }
-.linkrow .k { flex: 1; font: 400 15px/20px var(--text); }
-.linkrow .v { font: 400 13px/18px var(--text); }
-.disclaimer { border-radius: 16px; padding: 14px; font: 500 15px/20px var(--text); }
-
-.foot { text-align: center; padding: 4px 0 0; }
+/* ---------- a tapped beach (Dec 7: the Sheet version won the Card vs Sheet test, archive/card-vs-sheet.html) ----------
+   The Beaches sheet turns into the beach; X goes back to the list. Pulled up, it holds the full report (report.html). */
+/* the report inside the sheet: fills the whole sheet, under the grabber line and the X */
+.rwrap { position: absolute; inset: 0; visibility: hidden; border-radius: inherit; overflow: hidden; }
+.tray.placing .rwrap { visibility: visible; }
+.tray.placing .thead, .tray.placing .list { visibility: hidden; }
+.rwrap iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+/* while the sheet is short, a clear layer over the report catches the finger, so dragging pulls the sheet up
+   (and a tap opens it). Once it is tall, only a strip along the top stays, for dragging it back down;
+   the rest of the report scrolls. */
+.catch { position: absolute; inset: 0; }
+.tray.placing.up .catch { bottom: auto; height: 40px; }
+.grabber { z-index: 3; }
+.rclose { position: absolute; z-index: 3; top: 16px; right: 16px; transition: opacity .15s; }
+/* the preview at list height (Dec 7, option "A + Full report line" in mockup-preview-cues.html): name and distance,
+   then a glass panel like the report's cards with the gauge (status word inside, as in the report), the reason, the
+   advice and advisories, then a small "Full report" line that says the sheet opens. Text sizes match the Beaches list.
+   Pulling the sheet up (or tapping) fades it into the full report while its gauge flies into the report's big one. */
+.spreview { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 18px 18px 14px;
+  display: flex; flex-direction: column; gap: 12px; }
+.spreview .head { display: flex; align-items: flex-start; gap: 10px; }
+.spreview .head .t { flex: 1; min-width: 0; }
+.spreview .name { font: 300 22px/28px var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* = "Beaches" */
+.spreview .sub { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }                            /* = "Updated …" */
+.spanel { flex: 1; min-height: 0; display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 20px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }                                       /* = the report's cards */
+.spgauge { position: relative; flex: none; width: 116.8px; height: 102.1px; }   /* the report's horseshoe at 0.42 size */
+.spgauge canvas { position: absolute; left: -16px; top: -16px; }
+.spgauge .w { position: absolute; left: 0; right: 0; top: 52.4px; display: flex; justify-content: center; color: var(--app-text); }
+.spgauge .w.nodata { color: var(--app-dim); }
+.spgauge .w svg { display: block; overflow: visible; }
+.spmsg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spmsg .big { font: 400 16px/21px var(--text); }                                  /* = a beach name in the list */
+.spmsg .small { font: 400 12px/16px var(--text); color: var(--app-dim); }          /* = a distance in the list */
+.spmsg .adv { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.spmsg .adv i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-dim); flex: none; }
+.spmore { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px auto -4px; padding: 0 10px;
+  color: var(--app-dim); font: 400 12px/16px var(--text); }
+/* the gauge on its way from the preview to the report */
+#flyer { position: fixed; z-index: 720; pointer-events: none; display: none; }
+.btn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); color: var(--app-text); flex: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .menubar .pill, .menubar .logo circle { transition: none; }
+  .pin, .beachrow { transition: none; }
+  .pin.on::before, .pin.on::after { animation: none; opacity: .6; }
 }
 </style>
 </head>
 <body>
-<div class="backdrop" aria-hidden="true"></div>
 
-<header class="menubar" id="menubar">
-  <a class="pill" href="beach-map.html">Map</a>
-  <svg class="logo" id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" role="img" aria-label="Current"></svg>
-  <span class="pill">About</span>
+<div id="map" aria-label="Map of Santa Monica Bay beaches"></div>
+<div class="shade" aria-hidden="true"></div>
+<div class="edge-blur" aria-hidden="true"></div>
+<div class="top-frost" aria-hidden="true"></div>
+
+<header class="menubar">
+  <a class="pill" href="index.html" id="mapPill">Map</a>
+  <button class="logo" type="button" id="logoBtn" aria-label="Current. Show all beaches">
+    <svg id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true"></svg>
+  </button>
+  <a class="pill" href="#">About</a>
 </header>
 
-<main class="page">
-  <div class="sheet" id="sheet">
-    <div class="daterow" data-head>
-      <div class="left"><span class="sq"></span><span class="mono">11.30.26</span></div>
-      <span class="mono">LA County</span>
-    </div>
-    <div class="beach-block" data-head>
-      <h1 class="beach">Dockweiler State Beach</h1>
-      <div class="mono">Imperial Hwy Storm Drain</div>
-    </div>
+<div class="tools">
+  <button class="round frost" type="button" id="fit" aria-label="Show all beaches">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22"/></svg>
+  </button>
+</div>
 
-    <section class="status" aria-label="Water quality">
-      <div class="hero-fit" id="heroFit">
-        <div class="hero" id="hero">
-          <canvas id="cv" width="400" height="344" aria-hidden="true"></canvas>
-          <div class="loading mono" id="loadLabel" aria-live="polite">Checking water</div>
-          <div class="ring-label mono" id="ringLabel">Water quality</div>
-          <div class="word" id="word"></div>
-        </div>
-      </div>
-      <div class="message">
-        <div class="reason" data-reveal>Bacteria elevated after rain.</div>
-        <div class="advice" data-reveal>Wait 24–48 hours before swimming.</div>
-        <div class="updated" data-reveal>Updated Nov 30 · 7:23 AM</div>
-      </div>
-    </section>
-
-    <div class="cards">
-      <section class="card glass advisories" data-reveal aria-labelledby="t-adv">
-        <div class="card-title"><h2 class="mono" id="t-adv" style="margin:0;font-weight:400">Official advisories</h2></div>
-        <div class="advisory"><span class="adot"></span><span class="main">No active advisories</span><span class="when dim">checked 9:00 AM</span></div>
-      </section>
-
-      <div class="mono report-label" data-reveal id="t-report">Today’s report</div>
-      <!-- each tile fades itself, not this wrapper: glass inside a fading parent can't blur the page
-           behind, so the tiles looked lighter while fading and jumped darker when the fade finished -->
-      <section class="tiles" aria-labelledby="t-report">
-        <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono"><span style="text-transform:none">72h</span> Rainfall</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-          <div class="value"><span class="num">1.2″</span></div>
-          <div class="spacer"></div>
-          <p class="desc dim">Recent <b>rain and runoff</b> are making the <b>water quality worse.</b></p>
-        </article>
-        <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono">Waves</span><span class="bubble" role="img" aria-label="Makes water quality worse"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-          <div class="value"><span class="num">4-5</span><span class="unit">ft</span></div>
-          <div class="spacer"></div>
-          <p class="desc dim">Bigger waves can <b>stir up bacteria</b> from the sand.</p>
-        </article>
-        <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono">UV Index</span><span class="bubble" role="img" aria-label="Makes water quality better"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
-          <div class="value"><span class="num">7</span><span class="unit">High</span></div>
-          <div class="spacer"></div>
-          <p class="desc dim">Strong UV <b>breaks down bacteria</b> near the surface.</p>
-        </article>
-        <article class="tile glass" data-reveal>
-          <div class="head"><span class="mono">High tide</span><span class="bubble" role="img" aria-label="Minimal effect"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6H9.5" stroke="#f5f5f7" stroke-width="1.2" stroke-linecap="round"/></svg></span></div>
-          <div class="value"><span class="num">3.2</span><span class="unit">ft</span></div>
-          <div class="spacer"></div>
-          <p class="desc dim">The tide has <b>minimal effect</b> on bacteria levels today.</p>
-        </article>
-      </section>
-
-      <section class="card glass" data-reveal aria-labelledby="t-lab" id="labCard">
-        <div class="card-title"><h2 class="mono" id="t-lab" style="margin:0;font-weight:400">Latest lab sample</h2></div>
-        <div class="reading">
-          <span class="num" id="ent">110</span>
-          <div class="units"><div>MPN/100 mL</div><div class="dim">Enterococci</div></div>
-        </div>
-        <div class="line" role="img" aria-label="Reading of 110 on a scale from 0 to 200">
-          <svg width="12" height="13" viewBox="0 0 12 13" style="left:55%"><path d="M1.2 1.2H10.8L6 11.8Z" fill="#f5f5f7" stroke="#f5f5f7" stroke-width="2.4" stroke-linejoin="round"/></svg>
-        </div>
-        <p class="sentence dim">Slightly above the safe limit of 104.</p>
-        <div class="hair"></div>
-        <div class="kv"><span class="k">Sampled</span><span>Nov 26 · 4 days ago</span></div>
-      </section>
-
-      <section class="card glass" data-reveal aria-labelledby="t-cond">
-        <div class="card-title"><h2 class="mono" id="t-cond" style="margin:0;font-weight:400">Conditions</h2></div>
-        <div class="kv"><span class="k">Wind</span><span>12 mph NE</span></div>
-        <div class="hair"></div>
-        <div class="kv"><span class="k">Water temperature</span><span>61°F</span></div>
-        <div class="hair"></div>
-        <div class="kv"><span class="k">Air temperature</span><span>68°F</span></div>
-      </section>
-
-      <section class="card glass" data-reveal aria-labelledby="t-near">
-        <div class="card-title"><h2 class="mono" id="t-near" style="margin:0;font-weight:400">Nearby beaches</h2></div>
-        <div class="beachrow">
-          <div class="names"><div class="name">Playa del Rey</div><div class="dist dim">1.0 mi</div></div>
-          <span class="spill glass"><span class="sdot" style="background:var(--poor)"></span><span class="mono">Poor</span></span>
-          <svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg>
-        </div>
-        <div class="hair"></div>
-        <div class="beachrow">
-          <div class="names"><div class="name">Venice Beach</div><div class="dist dim">3.2 mi</div></div>
-          <span class="spill glass"><span class="sdot" style="background:var(--caution)"></span><span class="mono">Caution</span></span>
-          <svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg>
-        </div>
-        <div class="hair"></div>
-        <div class="beachrow">
-          <div class="names"><div class="name">Manhattan Beach</div><div class="dist dim">4.1 mi</div></div>
-          <span class="spill glass"><span class="sdot" style="background:var(--good)"></span><span class="mono">Good</span></span>
-          <svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg>
-        </div>
-      </section>
-
-      <section class="card glass" data-reveal aria-labelledby="t-hist">
-        <div class="card-title">
-          <h2 class="mono" id="t-hist" style="margin:0;font-weight:400">History</h2>
-          <div class="seg" role="group" aria-label="Time range">
-            <button type="button" data-range="7" aria-pressed="false">7D</button>
-            <button type="button" data-range="30" aria-pressed="true">30D</button>
-          </div>
-        </div>
-        <div class="chart">
-          <div class="dots" id="dots" role="img"></div>
-          <div class="axis"><span id="axisStart">NOV 1</span><span>TODAY</span></div>
-        </div>
-        <div class="legend dim">
-          <span><i class="l-match"></i>Matched lab</span>
-          <span><i class="l-miss"></i>Didn’t match</span>
-          <span><i class="l-none"></i>No lab test</span>
-        </div>
-        <p class="sentence dim" id="histSummary"></p>
-      </section>
-
-      <section class="card glass" data-reveal aria-labelledby="t-src">
-        <div class="card-title"><h2 class="mono" id="t-src" style="margin:0;font-weight:400">Sources</h2></div>
-        <p class="sentence dim">Water quality predictions use rain, waves, tides, sunlight and recent lab tests. A prediction is an estimate, not a lab result.</p>
-        <div class="hair"></div>
-        <div class="linkrow"><span class="k">Lab testing</span><span class="v dim">LA County Public Health</span><svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg></div>
-        <div class="hair"></div>
-        <div class="linkrow"><span class="k">Weather and tides</span><span class="v dim">NOAA</span><svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg></div>
-        <div class="hair"></div>
-        <div class="linkrow"><span class="k">How the prediction works</span><svg class="arrow" width="15" height="11" viewBox="0 0 32 24" fill="none" aria-hidden="true"><path d="M2 12h27M20 3l9 9-9 9" stroke="#f5f5f7" stroke-opacity=".7" stroke-width="2"/></svg></div>
-        <div class="disclaimer glass">Always follow lifeguards and official advisories.</div>
-      </section>
-
-      <div class="foot mono dim" data-reveal style="font-size:10px">Prototype · sample data, not a real reading</div>
-    </div>
+<section class="tray" id="tray" aria-labelledby="tTitle">
+  <button class="grabber" id="grab" type="button" aria-label="Show more beaches" aria-expanded="false"></button>
+  <div class="thead">
+    <h1 id="tTitle">Beaches</h1>
+    <div class="updated" id="tUpdated"></div>
   </div>
-</main>
+  <div class="list" id="list" role="list"></div>
+  <!-- a tapped beach: a preview at list height; pulled up, the full report (report.html in embed mode).
+       For now every beach shows the Dockweiler report. -->
+  <div class="rwrap" id="rwrap">
+    <iframe id="rframe" src="report.html?embed&amp;intro" title="Beach report" tabindex="-1"></iframe>
+    <div class="catch" id="catch" aria-hidden="true"></div>
+    <div class="spreview" id="spreview">
+      <div class="head">
+        <div class="t"><div class="name" id="spName"></div><div class="sub" id="spSub"></div></div>
+        <button class="btn" type="button" id="spClose" aria-label="Close, back to the list of beaches"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+      </div>
+      <div class="spanel">
+        <div class="spgauge" id="spGauge" role="img"><canvas id="spCanvas"></canvas><div class="w" id="spWord"></div></div>
+        <div class="spmsg">
+          <div class="big" id="spReason"></div>
+          <div class="small" id="spAdvice"></div>
+          <div class="small adv"><i></i>No active advisories</div>
+        </div>
+      </div>
+      <button class="spmore" type="button" id="spMore"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5"/></svg>Full report</button>
+    </div>
+    <button class="btn rclose" type="button" id="sClose" aria-label="Close, back to the list of beaches"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  </div>
+</section>
+
+<canvas id="flyer" aria-hidden="true"></canvas>
 
 <script>
 (() => {
-  // ---------- reading (Caution only for this test; values are placeholders) ----------
-  const RED = [255, 69, 58], YEL = [255, 214, 10], GRN = [48, 209, 88], WHITE = [245, 245, 247];
-  const D = { word: 'Caution', target: .55, glow: YEL, ent: 110 };
-  const LOAD_MS = 1500;   // simulated wait for the data, same default as the animation prototype
-
-  // ---------- geometry and timing: copied from opening-animation.html (Nov 23 version) ----------
-  const PAD = 36, CX = PAD + 164, CY = PAD + 159, R = 130, SW = 18;
-  const RING_N = 46, RING_STEP = 360 / RING_N;
-  const N = 36, TRAIL = 6, LAP = 1000;
-  const A0 = 270 - (RING_STEP / 2 + 17 * RING_STEP), SPAN = 2 * (RING_STEP / 2 + 17 * RING_STEP);
-  const T_SPLIT = 1000, POP = 320, RIPPLE_HOLD = 300;
-  const SPLIT_END = T_SPLIT + RIPPLE_HOLD;
-  const GLOW_KEYS = [[0, 0], [700, 1.5], [1500, .4], [2200, 1.5], [3200, 1]];
-  const GLOW_LEN = 3200;
-  const SLOW_AFTER = 6000;
-  const MELT_STEP = 22, MELT_DUR = 380, MELT_A = .22;
-  const FILL_SCALE = 1.4;
-  const DIM_R = 2.6, DIM_A = .32;
-
   const $ = id => document.getElementById(id);
-  const cv = $('cv'), ctx = cv.getContext('2d');
-  const sheet = $('sheet'), word = $('word'), loadLabel = $('loadLabel');
-  const heads = [...document.querySelectorAll('[data-head]')];
-  const reveals = [...document.querySelectorAll('[data-reveal]')];
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const eOutCubic = t => 1 - Math.pow(1 - t, 3);
-  const eInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-  const eOutBack = (t, s = 1.4) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
-  const ang = p => (A0 + SPAN * p) * Math.PI / 180;
-  const at = p => [CX + R * Math.cos(ang(p)), CY + R * Math.sin(ang(p))];
-  const mix = (a, b, t) => a.map((v, i) => Math.round(lerp(v, b[i], t)));
-  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  // ---------- logo: water drop in 14 dots, same positions as index.html ----------
+  const DOTS = [[14.00, 1.84], [17.90, 6.06], [21.26, 10.52], [23.84, 15.34], [25.08, 20.90], [23.63, 26.10], [19.40, 29.54], [13.77, 30.64], [8.40, 29.46], [4.26, 25.93], [2.92, 20.69], [4.26, 15.11], [6.88, 10.31], [10.24, 5.90]];
+  const drop = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84" fill="currentColor"/>`).join('');
+  $('logo').innerHTML = drop;
+
+  // ---------- beaches, north to south. PLACEHOLDER statuses, not real predictions ----------
+  // Dockweiler, Playa del Rey, Venice and Manhattan match the report's Nearby beaches card.
+  // g: where the gauge's white dot sits (0 = red end, 1 = green end), as in the report's hero gauge.
+  // reason: a very short why. stale: only for a beach whose data is out of step with the rest; shown under its name.
+  const UPDATED = 'Updated Nov 30 · 7:23 AM';   // one prediction run updates every beach at once
+  const BEACHES = [
+    { name: 'Malibu Surfrider', at: [34.0352, -118.6790], s: 'good',    g: .84, reason: 'Clean water, dry week.' },
+    { name: 'Will Rogers',      at: [34.0360, -118.5395], s: 'good',    g: .90, reason: 'Clean water, dry week.' },
+    { name: 'Santa Monica Pier',at: [34.0080, -118.4995], s: 'poor',    g: .12, reason: 'Runoff near the pier after rain.' },
+    { name: 'Venice Beach',     at: [33.9852, -118.4755], s: 'caution', g: .50, reason: 'Bacteria elevated after rain.' },
+    { name: 'Playa del Rey',    at: [33.9585, -118.4560], s: 'poor',    g: .20, reason: 'Runoff from Ballona Creek.' },
+    { name: 'Dockweiler',       at: [33.9300, -118.4385], s: 'caution', g: .55, reason: 'Bacteria elevated after rain.', mine: true },
+    { name: 'El Segundo',       at: [33.9085, -118.4262], s: 'nodata',  g: 0,   reason: 'No recent sample.', stale: 'No update since Nov 12' },
+    { name: 'Manhattan Beach',  at: [33.8845, -118.4130], s: 'good',    g: .80, reason: 'Clean water, dry week.' },
+    { name: 'Hermosa Beach',    at: [33.8620, -118.4020], s: 'good',    g: .88, reason: 'Clean water, dry week.' },
+    { name: 'Redondo Beach',    at: [33.8430, -118.3960], s: 'caution', g: .62, reason: 'Slightly elevated near the harbor.' },
+  ];
+  $('tUpdated').textContent = UPDATED;
+  const WORD = { good: 'Good', caution: 'Caution', poor: 'Poor', nodata: 'No data' };
+  const home = BEACHES.find(b => b.mine);
+  const miles = (a, b) => { // straight-line distance, for the list
+    const R = 3958.8, r = d => d * Math.PI / 180;
+    const dLat = r(b[0] - a[0]), dLon = r(b[1] - a[1]);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+  const pill = s => `<span class="sdot${s === 'nodata' ? ' hollow' : ''}" style="background:var(--${s})"></span><span class="mono">${WORD[s]}</span>`;
+
+  // ---------- map ----------
+  // bounceAtZoomLimits off: pinching past the furthest zoom-out does nothing, instead of shrinking and snapping back
+  // worldCopyJump: the world repeats sideways forever, and the beach markers come along onto each copy
+  const map = L.map('map', { zoomControl: false, zoomSnap: .25, attributionControl: false, // credit line removed from the map by choice (Dec 6); Esri asks for it on the map, so credit the imagery elsewhere
+    bounceAtZoomLimits: false,
+    worldCopyJump: true });
+  const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  // 1. A blurry backup layer underneath: very low-detail photos (zoom 3) stretched to fit any zoom. Only a few
+  //    small tiles, so it loads almost at once, and wherever the sharp tiles haven't arrived yet you see a soft
+  //    version of the right place instead of a dark square.
+  L.tileLayer(TILES, { maxNativeZoom: 3, maxZoom: 18, keepBuffer: 8 }).addTo(map);
+  // 2. The sharp layer on top.
+  //    updateWhenIdle off: on phones the map library normally waits until you stop dragging before it asks for
+  //    new tiles; this asks for them while you're still moving.
+  //    keepBuffer 4: keeps more tiles around the edges of the screen ready, so short swipes need no new loading.
+  L.tileLayer(TILES, {
+    maxZoom: 18, updateWhenIdle: false, keepBuffer: 4,
+    attribution: 'Imagery © Esri, Maxar, Earthstar Geographics',
+  }).addTo(map);
+
+  // You can't drag past the world's top or bottom edge (85.05° is where the square world map ends at the poles).
+  // Sideways there's no edge: the limits are so far out (±100,000°) that you never reach them.
+  const REGION = L.latLngBounds([-85.05, -100000], [85.05, 100000]);
+  map.setMaxBounds(REGION);
+  map.options.maxBoundsViscosity = 1; // hard edge when dragging: no stretching past it
+  // While pinching, the map library lets the map follow your fingers past the edge and only snaps it back when you
+  // let go. This keeps it inside the top and bottom edge during the pinch too.
+  const move = map._move;
+  map._move = function (center, zoom, data, quiet) {
+    if (data && data.pinch) center = this._limitCenter(L.latLng(center), zoom, this.options.maxBounds);
+    return move.call(this, center, zoom, data, quiet);
+  };
+  // The world map is a square, 256 px tall at zoom 0 and twice as tall at each level up. The furthest zoom-out is the
+  // exact level where it's as tall as the map area, so at that point there's no room to slide it up or down.
+  const limitZoom = () => map.setMinZoom(Math.log2(map.getSize().y / 256));
+  map.setView(home.at, 11, { animate: false });
+  limitZoom();
+  addEventListener('resize', () => { map.invalidateSize(); limitZoom(); });
+
+  const bounds = L.latLngBounds(BEACHES.map(b => b.at));
+  // leave room for the menu bar and tools, and for the bay card at the bottom
+  // show-all view, matched to the user's phone screenshot (Dec 6): Will Rogers to Redondo fill the left-centre,
+  // Will Rogers ~120px below the top, Redondo ~58px above the Beaches card, coastline left of centre.
+  // Malibu sits just off the left edge in this view (it's far west of the others).
+  const viewBounds = L.latLngBounds(BEACHES.slice(1).map(b => b.at));
+  const fitAll = (animate, trayH = document.getElementById('tray').offsetHeight) => map.fitBounds(viewBounds, {
+    paddingTopLeft: [110, 120],
+    paddingBottomRight: [127, trayH + 58], animate });
+  fitAll(false);
+
+  let selected = null;
+  BEACHES.forEach((b, i) => {
+    b.icon = L.divIcon({ className: 'pin-wrap', iconSize: [34, 34], iconAnchor: [17, 17],
+      html: `<div class="pin s-${b.s}"><i></i></div>` });
+    b.marker = L.marker(b.at, { icon: b.icon, title: `${b.name}, ${WORD[b.s]}`, alt: `${b.name}, ${WORD[b.s]}`, riseOnHover: true })
+      .addTo(map).on('click', () => select(i, true));
+  });
+
+  // ---------- list in the bay card ----------
+  $('list').innerHTML = BEACHES.map((b, i) => `
+    <button type="button" class="beachrow" role="listitem" data-i="${i}">
+      <div class="names"><div class="name">${b.name}</div>
+        <div class="dist">${b.mine ? 'Your beacon' : miles(home.at, b.at).toFixed(1) + ' mi'}</div></div>
+      <span class="spill">${pill(b.s)}</span>
+    </button>`).join('');
+  const rows = [...$('list').children];
+  // room at the end of the list, so even the last beach (Redondo) can scroll up to the top row
+  // the list shows exactly 3 beaches. Scrolling stops at the last one, so a beach near the end can't reach the
+  // top row: Hermosa stays in the middle and Redondo at the bottom.
+  const list = $('list');
+  list.style.height = rows[0].offsetHeight * 3 + 16 + 'px'; // 3 rows plus the space after the last one
+
+  const tray = $('tray');
+  // show-all button sits 16px above the Beaches card, whatever its height
+  const placeTools = () => {
+    document.querySelector('.tools').style.bottom = tray.offsetHeight + 16 + 'px';
+  };
+
+  // ---------- the card can be pulled up, like the sheet in Apple Maps ----------
+  // Two sizes: SHORT (3 beaches, how it opens) and TALL (fills the screen up to just under the top buttons).
+  // While the card is short, any drag on it resizes it. Once it is tall, the list scrolls instead; dragging down
+  // when the list is already at its top (or dragging the line/title) brings the card back down.
+  const SHORT = tray.offsetHeight;             // measured with the list at exactly 3 rows
+  list.style.height = '';                      // from now on the list fills whatever height the card has
+  const tallH = () => innerHeight - 68;        // 68 = top buttons (12 + 44) plus a 12px gap
+  let up = false;                              // is the card at its tall size?
+  const grab = $('grab');
+  function setH(h) {
+    tray.style.height = h + 'px';
+    placeTools();
+    document.body.classList.toggle('sheet-up', h > SHORT + 40);
+  }
+  // the Map button is highlighted only while you're looking at the map: not while a beach's full report fills the sheet
+  const markMap = () => {
+    const onReport = up && tray.classList.contains('placing');
+    if (onReport) $('mapPill').removeAttribute('aria-current'); else $('mapPill').setAttribute('aria-current', 'page');
+  };
+  function snapTo(goUp) {
+    up = goUp;
+    tray.classList.add('snap');
+    // the list can scroll while the card is tall. When closing, keep scrolling on until the card has landed,
+    // so the selected beach can glide to the top row
+    clearTimeout(snapTo.t);
+    if (up) tray.classList.add('up');
+    else snapTo.t = setTimeout(() => {
+      if (up) return;
+      tray.classList.remove('up');
+      // once the card is short again, glide the selected beach to the top row (it can't get there while tall)
+      list.scrollTo({ top: selected === null ? 0 : rows[selected].offsetTop, behavior: 'smooth' });
+    }, 520);
+    grab.setAttribute('aria-expanded', up);
+    markMap();
+    grab.setAttribute('aria-label', up ? 'Show fewer beaches' : 'Show more beaches');
+    setH(up ? tallH() : SHORT);
+    // the report goes back to its top when the sheet comes down, so the short sheet shows the status
+    if (!up && tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
+    // tall: start from the first beach, so no row is cut off
+    if (up) list.scrollTop = 0;
+    // keep the show-all button riding on the card while it glides
+    const end = performance.now() + 550;
+    (function follow() { placeTools(); if (performance.now() < end) requestAnimationFrame(follow); })();
+  }
+  setH(SHORT);
+  addEventListener('resize', () => setH(up ? tallH() : SHORT));
+  grab.addEventListener('click', () => snapTo(!up));
+
+  // Dragging works the same on the Beaches list and on a beach's full report: while the card is tall, a drag that
+  // starts anywhere scrolls the content, unless the content is already at its top and the finger moves down, in
+  // which case it pulls the card down. (The report lives in its own frame, so its touches are passed in below.)
+  let drag = null, dragged = false;
+  function dragStart(y, ts, onHead, atTop) {
+    // catch the card mid-glide: freeze it where it is right now
+    const h = tray.offsetHeight;
+    tray.classList.remove('snap'); tray.style.height = h + 'px';
+    drag = { y0: y, h0: h, mode: null, onHead, atTop, last: [[y, ts]] };
+    dragged = false;
+  }
+  function dragMove(y, ts, e) {
+    if (!drag) return;
+    const dy = y - drag.y0;
+    if (drag.mode === null) {
+      // decide once, on the first move: resize the card, or let the content scroll
+      drag.mode = (!up || drag.onHead || (dy > 0 && drag.atTop())) ? 'sheet' : 'scroll';
+    }
+    if (drag.mode !== 'sheet') return;
+    e.preventDefault();
+    if (Math.abs(dy) > 4) dragged = true;
+    let h = drag.h0 - dy;
+    const lo = SHORT, hi = tallH();
+    if (h > hi) h = hi + (h - hi) * .25;          // past either size it stretches only a little (rubber band)
+    if (h < lo) h = lo - (lo - h) * .25;
+    setH(h);
+    drag.last.push([y, ts]); if (drag.last.length > 4) drag.last.shift();
+  }
+  function dragEnd() {
+    if (!drag) return;
+    if (drag.mode === 'sheet' && dragged) {
+      // where would the card end up if it kept moving at the finger's speed? snap to the nearer size
+      const [a, b] = [drag.last[0], drag.last[drag.last.length - 1]];
+      const v = b[1] > a[1] ? (a[0] - b[0]) / (b[1] - a[1]) : 0;     // px per ms, positive = moving up
+      const aim = tray.offsetHeight + v * 200;
+      snapTo(aim > (SHORT + tallH()) / 2);
+    } else if (drag.mode === 'sheet') {
+      snapTo(up);                                  // tiny move: settle back where it was
+    }
+    drag = null;
+  }
+  const listAtTop = () => list.scrollTop <= 0;
+  tray.addEventListener('touchstart', e => {
+    dragStart(e.touches[0].clientY, e.timeStamp, !e.target.closest('.list'), listAtTop);
+  }, { passive: true });
+  tray.addEventListener('touchmove', e => dragMove(e.touches[0].clientY, e.timeStamp, e), { passive: false });
+  tray.addEventListener('touchend', dragEnd);
+  tray.addEventListener('touchcancel', () => { if (drag) { snapTo(up); drag = null; } });
+
+  // the full report: its touches happen inside the frame. Positions are turned into page positions (the frame moves
+  // with the card), and "at its top" means the report is scrolled all the way up.
+  const rframe = $('rframe');
+  function hookReport() {
+    const doc = rframe.contentDocument, win = rframe.contentWindow;
+    if (!doc || doc.__dragHooked) return;
+    doc.__dragHooked = true;
+    const pageY = t => t.clientY + rframe.getBoundingClientRect().top;
+    const reportAtTop = () => win.scrollY <= 0;
+    doc.addEventListener('touchstart', e => dragStart(pageY(e.touches[0]), e.timeStamp, false, reportAtTop), { passive: true });
+    doc.addEventListener('touchmove', e => dragMove(pageY(e.touches[0]), e.timeStamp, e), { passive: false });
+    doc.addEventListener('touchend', dragEnd);
+    doc.addEventListener('touchcancel', () => { if (drag) { snapTo(up); drag = null; } });
+  }
+  rframe.addEventListener('load', hookReport);
+  hookReport();   // in case the report finished loading before this ran
+
+  // tapping a beach in the tall list brings the card back down so you can see it on the map
+  rows.forEach(el => el.addEventListener('click', () => {
+    if (dragged) { dragged = false; return; }     // the finger was dragging the card, not tapping a beach
+    if (up) snapTo(false);
+    select(+el.dataset.i, true);
+  }));
+
+  // ---------- the card's small gauge: the report's horseshoe (index.html), drawn at 0.24 of its size ----------
+  // Same arc, colours and angles as the report. The canvas is 16px bigger on each side so the white dot's shadow fits.
+  const RED = [255, 69, 58], YEL = [255, 214, 10], GRN = [48, 209, 88];
+  const STEP = 360 / 46, A0 = 270 - (STEP / 2 + 17 * STEP), SPAN = 2 * (STEP / 2 + 17 * STEP); // opening at the bottom
   const STOPS = [[0, RED], [.12, RED], [.40, YEL], [.58, YEL], [.82, GRN], [1, GRN]];
-  function col(p) {
-    for (let i = 1; i < STOPS.length; i++) if (p <= STOPS[i][0]) {
-      const [p0, c0] = STOPS[i - 1], [p1, c1] = STOPS[i];
-      return mix(c0, c1, (p - p0) / (p1 - p0 || 1));
+  const rgb = c => `rgb(${c})`;
+  const ang = p => (A0 + SPAN * p) * Math.PI / 180;
+  const dpr = devicePixelRatio || 1;
+  // k = size relative to the report's hero gauge (1 = hero size). The canvas hugs the arc, plus 16px for the dot's shadow.
+  // res = canvas pixels per CSS pixel (higher when the canvas is shown scaled up, so it stays sharp).
+  function drawGaugeOn(cv, k, f, s, res) {
+    const pad = 16, W = 278 * k + pad * 2, H = 243 * k + pad * 2;
+    const bw = Math.round(W * res), bh = Math.round(H * res);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(res, 0, 0, res, 0, 0); ctx.clearRect(0, 0, W, H);
+    const CX = pad + 139 * k, CY = pad + 139 * k, R = 130 * k, SW = Math.max(18 * k, 4.3);
+    const arc = (p0, p1, style, alpha) => {
+      if (p1 - p0 < .001) return;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = SW; ctx.lineCap = 'round'; ctx.strokeStyle = style;
+      ctx.beginPath(); ctx.arc(CX, CY, R, ang(p0), ang(p1)); ctx.stroke(); ctx.restore();
+    };
+    if (s === 'nodata') { arc(0, 1, '#f5f5f7', .14); return; }   // no data: the empty track only, never a colour
+    let paint = rgb(s === 'good' ? GRN : s === 'poor' ? RED : YEL);  // fallback for browsers without conic gradients
+    if (ctx.createConicGradient) {
+      paint = ctx.createConicGradient(ang(0), CX, CY);
+      for (const [p, c] of STOPS) paint.addColorStop(p * SPAN / 360, rgb(c));
+      paint.addColorStop(SPAN / 360 + .04, rgb(GRN)); paint.addColorStop(.97, rgb(RED)); paint.addColorStop(1, rgb(RED));
     }
-    return GRN;
+    arc(0, 1, paint, .14);                 // the faint full track
+    arc(0, f, paint, 1);                   // the filled part, up to the dot
+    const x = CX + R * Math.cos(ang(f)), y = CY + R * Math.sin(ang(f));
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 2 + 5 * k; ctx.shadowOffsetY = 1 + k;
+    ctx.fillStyle = '#f5f5f7'; ctx.beginPath(); ctx.arc(x, y, Math.max(13 * k, 3.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
-  function glowAt(t) {
-    if (t <= 0) return 0;
-    for (let i = 1; i < GLOW_KEYS.length; i++) {
-      const [t0, v0] = GLOW_KEYS[i - 1], [t1, v1] = GLOW_KEYS[i];
-      if (t <= t1) return lerp(v0, v1, (1 - Math.cos(Math.PI * (t - t0) / (t1 - t0))) / 2);
-    }
-    return 1;
-  }
+  // the map card's small gauge, or the bigger one in the sheet's preview
+  const drawGauge = (f, s) => drawGaugeOn($('spCanvas'), .42, f, s, dpr);
 
-  // ---------- timeline ----------
-  const TL = {};
-  if (reduce) {
-    TL.reveal = Math.max(500, LOAD_MS); TL.revealEnd = TL.reveal + 300; TL.chase = 0;
-  } else {
-    TL.chase = SPLIT_END;
-    TL.laps = Math.max(1, Math.ceil((LOAD_MS - SPLIT_END) / LAP));
-    TL.reveal = SPLIT_END + TL.laps * LAP;
-    TL.fillDur = (380 + 520 * D.target) * FILL_SCALE;
-    TL.revealEnd = TL.reveal + TL.fillDur;
-    const left = (N - 1) - Math.floor(D.target * (N - 1));
-    TL.meltStart = TL.reveal + TL.fillDur * .6;
-    TL.mergeEnd = TL.meltStart + Math.max(0, left - 1) * MELT_STEP + MELT_DUR;
-  }
-  TL.word = reduce ? TL.reveal : TL.reveal + TL.fillDur * .5;
-  TL.glow = reduce ? TL.reveal : TL.revealEnd - 80;
-  TL.content = reduce ? TL.reveal : TL.revealEnd - 120;
-  TL.total = reduce ? TL.revealEnd + 600 : Math.max(TL.revealEnd + 1300 + reveals.length * 55, TL.mergeEnd + 400, TL.glow + GLOW_LEN + 200);
-
-  // ---------- status word: round-dot matrix ----------
+  // the status word inside the sheet's gauge: the report's round-dot letters (5 × 7), drawn smaller
   const GLYPHS = {
     A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
     C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+    D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+    G: ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
     I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
     N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
     O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+    P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+    R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
     T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
     U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
     ' ': ['...','...','...','...','...','...','...'],
   };
-  const DOT_PITCH = 5.1, DOT_R = 2.0, CELL_GAP = 1;
-  function matrixSVG(text) {
-    const chars = [...text.toUpperCase()];
+  function matrix(text, pitch) {
+    const r = pitch * .39, chars = [...text.toUpperCase()];   // same dot-to-gap ratio as the report (2.0 / 5.1)
     let c0 = 0, dots = '';
     chars.forEach((ch, i) => {
       const g = GLYPHS[ch] || GLYPHS[' '], x0 = c0;
       g.forEach((row, y) => [...row].forEach((c, x) => {
-        if (c === '#') dots += `<circle cx="${(DOT_R + (x0 + x) * DOT_PITCH).toFixed(2)}" cy="${(DOT_R + y * DOT_PITCH).toFixed(2)}" r="${DOT_R}"/>`;
+        if (c === '#') dots += `<circle cx="${(r + (x0 + x) * pitch).toFixed(2)}" cy="${(r + y * pitch).toFixed(2)}" r="${r.toFixed(2)}"/>`;
       }));
-      c0 += g[0].length + (i < chars.length - 1 ? CELL_GAP : 0);
+      c0 += g[0].length + (i < chars.length - 1 ? 1 : 0);
     });
-    const w = (c0 - 1) * DOT_PITCH + DOT_R * 2, h = 6 * DOT_PITCH + DOT_R * 2;
+    const w = (c0 - 1) * pitch + r * 2, h = 6 * pitch + r * 2;
     return `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" fill="currentColor" aria-hidden="true">${dots}</svg>`;
   }
-  word.innerHTML = matrixSVG(D.word);
-  word.setAttribute('role', 'img');
-  word.setAttribute('aria-label', 'Water quality: ' + D.word);
-
-  // ---------- drawing ----------
-  let dpr = 1;
-  const hasConic = typeof ctx.createConicGradient === 'function';
-  let conicCache = null;
-  function conic() {
-    if (conicCache) return conicCache;
-    const g = ctx.createConicGradient(ang(0), CX, CY);
-    for (const [p, c] of STOPS) g.addColorStop(p * SPAN / 360, rgba(c, 1));
-    g.addColorStop(SPAN / 360 + .04, rgba(GRN, 1));
-    g.addColorStop(.97, rgba(RED, 1));
-    g.addColorStop(1, rgba(RED, 1));
-    return (conicCache = g);
-  }
-  function gradArc(p0, p1, alpha) {
-    if (p1 - p0 < .001 || alpha <= 0) return;
-    ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = SW; ctx.lineCap = 'round';
-    if (hasConic) {
-      ctx.strokeStyle = conic();
-      ctx.beginPath(); ctx.arc(CX, CY, R, ang(p0), ang(p1)); ctx.stroke();
-    } else {
-      const steps = Math.max(2, Math.ceil((p1 - p0) * 90));
-      for (let i = 0; i < steps; i++) {
-        const a = p0 + (p1 - p0) * i / steps, b = p0 + (p1 - p0) * (i + 1) / steps;
-        ctx.strokeStyle = rgba(col((a + b) / 2), 1);
-        ctx.lineCap = i === 0 || i === steps - 1 ? 'round' : 'butt';
-        ctx.beginPath(); ctx.arc(CX, CY, R, ang(a), ang(b) + .004); ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-  function dot(x, y, r, c, a, shadow) {
-    if (r <= .1 || a <= 0) return;
-    ctx.save();
-    if (shadow) { ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; }
-    ctx.fillStyle = rgba(c, a);
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
-  }
-  function fillAt(T) {
-    const u = clamp((T - TL.reveal) / TL.fillDur);
-    return D.target * (1 - (1 - u) * (1 - u));
+  // what to do, by status. PLACEHOLDER wording (only the caution line comes from the report)
+  const ADVICE = { good: 'Good for swimming today.', caution: 'Wait 24–48 hours before swimming.',
+    poor: 'Avoid swimming today.', nodata: 'Check the county site before swimming.' };
+  // fills from the red end to the beach's level each time a card opens, like the report's gauge:
+  // ease-out, longer for a fuller gauge (380–900 ms). With Reduce Motion on, it appears already filled.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let gaugeRaf;
+  function fillGauge(b) {
+    cancelAnimationFrame(gaugeRaf);
+    if (still.matches || b.s === 'nodata') { drawGauge(b.g, b.s); return; }
+    const dur = 380 + 520 * b.g, t0 = performance.now() + 120;   // starts as the card finishes growing in
+    (function frame(now) {
+      const u = Math.min(Math.max((now - t0) / dur, 0), 1);
+      drawGauge(b.g * (1 - (1 - u) * (1 - u)), b.s);
+      if (u < 1) gaugeRaf = requestAnimationFrame(frame);
+    })(performance.now());
   }
 
-  // opening: Ripple to ring (exact dot layout from the reference still)
-  const REF_INNER = [[-0.0685,-0.8721],[0.0686,-0.8722],[-0.2044,-0.8505],[0.2043,-0.8506],[-0.3348,-0.8083],[0.3349,-0.8081],[0.0692,-0.7465],[-0.4574,-0.7459],[-0.0692,-0.7465],[0.4573,-0.7459],[-0.2052,-0.7215],[0.2051,-0.7214],[0.334,-0.6717],[-0.3341,-0.6712],[-0.5684,-0.6653],[0.5683,-0.6653],[-0.034,-0.6241],[0.1011,-0.6165],[-0.1673,-0.6028],[-0.4525,-0.5975],[0.4521,-0.5984],[0.2316,-0.5807],[-0.6653,-0.5681],[0.6652,-0.5682],[-0.2927,-0.5521],[0.3507,-0.5169],[-0.5542,-0.5051],[0.5545,-0.5051],[-0.0335,-0.4984],[0.1015,-0.4893],[-0.4048,-0.4761],[-0.1671,-0.4709],[-0.7468,-0.457],[0.7462,-0.457],[0.2299,-0.4437],[0.4538,-0.43],[-0.2882,-0.4081],[-0.6376,-0.3948],[0.6377,-0.395],[-0.4975,-0.3779],[-0.0344,-0.3733],[0.3414,-0.3654],[0.1029,-0.3605],[-0.8086,-0.3348],[-0.1674,-0.3357],[0.8086,-0.3349],[0.5356,-0.322],[-0.3879,-0.3157],[0.2261,-0.2989],[-0.6993,-0.2709],[0.6995,-0.2711],[-0.5678,-0.2625],[0.4275,-0.2597],[-0.2776,-0.2525],[-0.0355,-0.247],[0.1042,-0.2278],[-0.8513,-0.2045],[0.8508,-0.204],[-0.4587,-0.1992],[0.5925,-0.1995],[0.3187,-0.1979],[-0.1638,-0.1886],[-0.7372,-0.1379],[0.7373,-0.1381],[-0.6106,-0.1344],[-0.3497,-0.1355],[0.21,-0.1351],[0.4818,-0.1349],[0.0001,-0.1249],[-0.8723,-0.0686],[-0.2397,-0.0703],[0.3684,-0.0687],[0.6215,-0.0677],[0.8726,-0.0686],[-0.4954,-0.068],[0.1081,-0.0625],[-0.1079,-0.0622],[-0.7501,-0.0002],[-0.6253,0.0002],[-0.3745,-0.0],[0.0002,-0.0003],[0.25,-0.0004],[0.5003,-0.0],[0.7498,0.0003],[-0.1082,0.0624],[0.108,0.0625],[0.6215,0.0672],[-0.8723,0.0687],[-0.4952,0.0679],[-0.24,0.0705],[0.3685,0.0689],[0.8726,0.0689],[0.0001,0.1252],[-0.6105,0.1345],[-0.3497,0.1355],[0.2102,0.1351],[0.4816,0.1348],[-0.7371,0.138],[0.7374,0.1381],[-0.1639,0.1887],[0.3189,0.1971],[-0.4587,0.1993],[0.5924,0.1995],[-0.8511,0.2042],[0.8509,0.2042],[0.1042,0.2275],[-0.0356,0.2472],[-0.2771,0.2522],[0.4277,0.2597],[-0.5673,0.2622],[-0.6992,0.2708],[0.6995,0.2708],[0.226,0.2997],[-0.3877,0.3159],[0.5354,0.3224],[-0.8085,0.3349],[-0.1673,0.3356],[0.8086,0.3349],[0.1024,0.3608],[0.3412,0.3654],[-0.0345,0.3732],[-0.4973,0.3782],[-0.6378,0.3947],[0.6381,0.395],[-0.2885,0.4083],[0.4538,0.4298],[0.2301,0.4437],[-0.7465,0.457],[0.7463,0.4569],[-0.1674,0.471],[-0.4045,0.4763],[0.1017,0.4889],[-0.034,0.4991],[-0.5543,0.5053],[0.5547,0.5052],[0.3504,0.5172],[-0.2926,0.5523],[-0.6653,0.5682],[0.6653,0.5681],[0.2317,0.5805],[-0.4522,0.5984],[0.4519,0.5982],[-0.1676,0.602],[0.101,0.6163],[-0.034,0.624],[-0.5686,0.6653],[0.5684,0.6651],[-0.3342,0.671],[0.3345,0.6712],[-0.2052,0.7213],[0.2057,0.7214],[-0.4574,0.7459],[0.0693,0.7466],[0.4573,0.746],[-0.0691,0.7465],[-0.3348,0.8082],[0.335,0.8081],[-0.2044,0.8506],[0.2042,0.8503],[-0.0688,0.872],[0.0687,0.8721]];
-  const RIP_IN = REF_INNER.map(([u, v]) => ({ x: CX + u * R, y: CY + v * R, rho: Math.hypot(u, v) }));
-  const RIM_FADE = 450, RIM_NOW = { r: DIM_R, a: DIM_A };
-  const RIP_OUT = Array.from({ length: RING_N }, (_, k) => {
-    const deg = k * RING_STEP, rad = deg * Math.PI / 180, off = ((deg - A0) % 360 + 360) % 360;
-    return { x: CX + R * Math.cos(rad), y: CY + R * Math.sin(rad), slot: off <= SPAN + .01 };
-  });
-  function drawRipple(T) {
-    const fin = clamp(T / 250);
-    const u = Math.max(0, (T - 100) / (T_SPLIT - 100));
-    const w = u <= 1 ? u * (.65 + .35 * u) : 1 + 1.35 * (u - 1);
-    const fadeBand = 1 - clamp((w - 1.5) / .3);
-    const FADE_LAG = 300, FADE_W = .35;
-    const fu = (T - 100 - FADE_LAG) / (T_SPLIT - 100), fw = fu <= 1 ? fu * (.65 + .35 * fu) : 1 + 1.35 * (fu - 1);
-    const fadeAt = rho => { const t = clamp((fw - rho) / FADE_W); return (1 - Math.cos(Math.PI * t)) / 2; };
-    const band = rho => Math.exp(-Math.pow((rho - w) / .28, 2)) * fadeBand;
-    for (const q of RIP_IN) {
-      const d = fu > 0 ? fadeAt(q.rho) : 0;
-      if (d >= 1) continue;
-      const b = band(q.rho);
-      dot(q.x, q.y, 1.5 * (1 + .8 * b) * (1 - .4 * d), WHITE, (.45 + .5 * b) * fin * (1 - d));
+  // ---------- selecting a beach: grow its marker, pan it into view, show the beach ----------
+  // The Beaches sheet turns into the beach (Sheet version, chosen Dec 7); X goes back to the list.
+  function select(i, pan) {
+    if (selected !== null) {
+      BEACHES[selected].marker.getElement()?.querySelector('.pin').classList.remove('on');
+      rows[selected].classList.remove('on');
     }
-    for (const q of RIP_OUT) {
-      const b = band(1);
-      let r = 2.1 * (1 + .5 * b), a = Math.min(1, .6 + .4 * b) * fin;
-      if (q.slot) {
-        const k = (1 - Math.cos(Math.PI * clamp((T - (T_SPLIT + 50)) / RIM_FADE))) / 2;
-        r = lerp(r, DIM_R, k); a = lerp(a, DIM_A, k);
-        RIM_NOW.r = r; RIM_NOW.a = a;
-        if (T >= TL.chase) continue;
-      } else {
-        const g = fu > 0 ? fadeAt(1) : 0; r *= 1 - g * .6; a *= 1 - g; if (g >= 1) continue;
-      }
-      dot(q.x, q.y, r, WHITE, a);
+    selected = i;
+    const b = BEACHES[i];
+    b.marker.getElement().querySelector('.pin').classList.add('on');
+    b.marker.setZIndexOffset(1000);
+    BEACHES.forEach((o, j) => j !== i && o.marker.setZIndexOffset(0));
+    rows[i].classList.add('on');
+    if (!tray.classList.contains('up'))        // (while the card is closing, snapTo scrolls once it has landed)
+      $('list').scrollTo({ top: rows[i].offsetTop, behavior: 'smooth' }); // selected beach becomes the top row
+
+    // the sheet keeps its size; its content becomes the beach's preview
+    if (!tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo(0, 0);
+    $('spName').textContent = b.name;
+    $('spSub').textContent = b.stale || (b.mine ? 'Your beacon' : miles(home.at, b.at).toFixed(1) + ' mi');  // same as its list row
+    $('spWord').innerHTML = matrix(WORD[b.s], 1.8);
+    $('spWord').classList.toggle('nodata', b.s === 'nodata');
+    $('spGauge').setAttribute('aria-label', `Water quality: ${WORD[b.s]}`);
+    $('spReason').textContent = b.reason;
+    $('spAdvice').textContent = ADVICE[b.s];
+    tray.classList.add('placing');
+    if (up) snapTo(false);
+    morph.start();
+    fillGauge(b);
+
+    if (pan) {
+      // centre the dot in the map above the sheet
+      const size = map.getSize();
+      const trayTop = innerHeight - SHORT, top = 68;
+      const want = L.point(size.x * .5, (top + trayTop) / 2);
+      const now = map.latLngToContainerPoint(b.at);
+      map.panBy(now.subtract(want), { animate: true, duration: .45 });
     }
   }
-  function drawMotion(T) {
-    drawRipple(T);
-    const revealing = T >= TL.reveal;
-    const f = revealing ? fillAt(T) : 0;
-    const firstLeft = Math.floor(D.target * (N - 1)) + 1;
-    const trackIn = eInOut(clamp((T - (TL.mergeEnd - 350)) / 450));
-    gradArc(0, 1, .14 * trackIn);
-    const lapPos = T >= TL.chase && T < TL.reveal ? ((T - TL.chase) % LAP) / LAP * (N - 1 + TRAIL) : -99;
-    for (let i = 0; i < N; i++) {
-      const p = i / (N - 1);
-      if (T < T_SPLIT || T < TL.chase) continue;
-      const [x, y] = at(p);
-      const ft = clamp((T - T_SPLIT) / POP);
-      let r = ft < .35 ? 4.4 * eOutBack(ft / .35, 1.6) : lerp(4.4, DIM_R, eOutCubic((ft - .35) / .65));
-      let a = ft < .35 ? 1 : lerp(1, DIM_A, eOutCubic((ft - .35) / .65)), c = WHITE;
-      if (lapPos > -99) {
-        const dd = lapPos - i;
-        const lit = (dd >= 0 && dd < TRAIL ? Math.pow(1 - dd / TRAIL, 1.4) : 0) * (1 - Math.cos(Math.PI * clamp((T - TL.chase) / 150))) / 2;
-        const settling = T < T_SPLIT + 50 + RIM_FADE, br = settling ? RIM_NOW.r : DIM_R, ba = settling ? RIM_NOW.a : DIM_A;
-        r = br + 3.2 * lit; a = ba + (1 - ba) * lit;
-      }
-      if (revealing) {
-        if (p <= f) continue;
-        const ahead = (p - f) * (N - 1);
-        if (ahead < 3.5) { const lead = 1 - ahead / 3.5; c = col(p); r = lerp(DIM_R, 7, lead); a = lerp(DIM_A, 1, Math.min(1, lead * 1.6)); }
-        const m = eOutCubic(clamp((T - TL.meltStart - (i - firstLeft) * MELT_STEP) / MELT_DUR));
-        if (m > 0) { c = mix(c, col(p), m); r = lerp(r, SW / 2, m); a = lerp(a, MELT_A, m); }
-        a *= 1 - trackIn;
-      }
-      dot(x, y, r, c, a);
-    }
-    if (revealing) {
-      gradArc(0, Math.max(f, .0011), 1);
-      const [tx, ty] = at(Math.max(f, 0));
-      const tipK = clamp((T - TL.reveal) / 240);
-      dot(tx, ty, 13 * (.6 + .4 * eOutCubic(tipK)), WHITE, eOutCubic(tipK), true);
+  function deselect() {
+    if (selected !== null) {
+      BEACHES[selected].marker.getElement()?.querySelector('.pin').classList.remove('on');
+      rows[selected].classList.remove('on');
+      selected = null;
     }
   }
-  function drawFinal(alpha) {
-    gradArc(0, 1, .14 * alpha);
-    gradArc(0, D.target, alpha);
-    const [tx, ty] = at(D.target);
-    dot(tx, ty, 13, WHITE, alpha, true);
+  function closePlace() {
+    if (!tray.classList.contains('placing')) return;
+    deselect();
+    snapTo(false);                             // back to the short list
+    tray.classList.remove('placing');
+    markMap();
   }
-  function drawReduced(T) {
-    const a = clamp((T - TL.reveal) / 300);
-    const pulse = .22 + .12 * (.5 + .5 * Math.sin(T / 500));
-    for (let i = 0; i < N; i++) { const [x, y] = at(i / (N - 1)); dot(x, y, DIM_R, WHITE, pulse * (1 - a)); }
-    drawFinal(a);
-  }
+  $('sClose').onclick = closePlace;
+  $('spClose').onclick = closePlace;
+  // tapping the preview (or its "Full report" line) opens the report; dragging it works too
+  $('spreview').addEventListener('click', e => { if (!e.target.closest('#spClose') && !dragged && !up) snapTo(true); });
+  $('spreview').style.height = SHORT + 'px';
 
-  // ---------- frame ----------
-  function render(T) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, 400, 344);
-    if (reduce) drawReduced(T); else drawMotion(T);
-
-    const open = reduce ? 1 : eOutCubic(clamp(T / 450));
-    sheet.style.opacity = open;
-    sheet.style.transform = `translateY(${(1 - open) * 40}px)`;
-    heads.forEach((el, i) => { el.style.opacity = reduce ? 1 : eOutCubic(clamp((T - 80 - i * 60) / 350)); });
-
-    const lab = reduce ? 1 - clamp((T - TL.reveal) / 200)
-      : Math.min(eOutCubic(clamp((T - SPLIT_END) / 250)), 1 - eOutCubic(clamp((T - TL.reveal) / 200)));
-    loadLabel.style.opacity = lab;
-    loadLabel.textContent = !reduce && T - TL.chase > SLOW_AFTER ? 'Still checking' : 'Checking water';
-
-    const we = eOutCubic(clamp((T - TL.word) / (reduce ? 300 : 420)));
-    word.style.opacity = we;
-    word.style.filter = reduce ? 'none' : `blur(${(1 - we) * 12}px)`;
-    word.style.transform = reduce ? 'none' : `scale(${1.06 - .06 * we})`;
-    $('ringLabel').style.opacity = we;
-
-    const g = reduce ? eOutCubic(clamp((T - TL.glow) / 600)) : glowAt(T - TL.glow);
-    sheet.style.setProperty('--glow-o', g.toFixed(3));
-
-    reveals.forEach((el, k) => {
-      const t0 = TL.content + (reduce ? 0 : k * 55);
-      const o = eOutCubic(clamp((T - t0) / (reduce ? 300 : 380)));
-      el.style.opacity = o;
-      el.style.transform = reduce || o >= 1 ? '' : `translateY(${(1 - o) * 14}px)`;
-    });
-    playLab(); // starts the lab count-up if its card is already on screen and fading in
-  }
-
-  // ---------- lab sample: counts up the first time its card is on screen ----------
-  // The card sits well below the first screen on a phone, so counting during the intro was never seen.
-  // Waits until half the card is in view and the card has started fading in, then plays once:
-  // the number counts 0 → reading while the marker slides along the line to the same spot.
-  const labEl = $('labCard'), entEl = $('ent'), marker = labEl.querySelector('.line svg');
-  const MARK_AT = D.ent / 200 * 100;   // % along the 0–200 line
-  const LAB_MS = 900;
-  function setLab(p) { entEl.textContent = Math.round(D.ent * p); marker.style.left = (MARK_AT * p) + '%'; }
-  let labInView = false, labPlayed = reduce;   // reduced motion: show the result, no count
-  setLab(reduce ? 1 : 0);
-  function playLab() {
-    if (labPlayed || !labInView || +labEl.style.opacity < .05) return;
-    labPlayed = true; labWatch.disconnect();
-    const t0 = performance.now();
-    requestAnimationFrame(function step(now) {
-      const p = eOutCubic(clamp((now - t0) / LAB_MS));
-      setLab(p);
-      if (p < 1) requestAnimationFrame(step);
-    });
-  }
-  const labWatch = new IntersectionObserver(([e]) => { labInView = e.intersectionRatio >= .5; playLab(); }, { threshold: .5 });
-  labWatch.observe(labEl);
-
-  // ---------- early cards: scrolling during the intro brings the cards in sooner ----------
-  // Each card fades over 800 ms, 90 ms after the one above it. The ring, word, glow and the
-  // message under the ring keep their normal timing, so the verdict still arrives with the word.
-  // Tried against fast-forward, instant cut and fade-to-end in process/skip-opening-options.html.
-  const cards = reveals.filter(el => !el.closest('.message'));
-  const CARD_MS = 800, CARD_GAP = 90;
-  let early = null;   // intro time when the first scroll happened
-  function onScroll() {
-    if (early === null && T < TL.content) early = T;
-    removeEventListener('scroll', onScroll);
-  }
-  addEventListener('scroll', onScroll, { passive: true });
-  function showCardsEarly(T) {
-    cards.forEach((el, k) => {
-      // whichever is further along wins: the early fade or the normal reveal from render()
-      const o = Math.max(+el.style.opacity, eOutCubic(clamp((T - early - k * CARD_GAP) / CARD_MS)));
-      el.style.opacity = o;
-      el.style.transform = reduce || o >= 1 ? '' : `translateY(${(1 - o) * 14}px)`;
-    });
-    playLab();
-  }
-
-  // ---------- loop: plays once on open ----------
-  let start = null, T = 0;
-  function tick(now) {
-    if (start === null) start = now;
-    T = Math.min(now - start, TL.total);
-    render(T);
-    if (early !== null) showCardsEarly(T);
-    if (T < TL.total) requestAnimationFrame(tick);
-  }
-
-  // ---------- hero sizing: 328 px wide, scaled down to fit narrow phones ----------
-  function size() {
-    const fit = $('heroFit'), hero = $('hero');
-    const s = Math.min(1, fit.clientWidth / 328);
-    hero.style.transform = `scale(${s})`;
-    hero.style.left = ((fit.clientWidth - 328 * s) / 2) + 'px';
-    fit.style.height = (272 * s) + 'px';
-    dpr = Math.min(3, window.devicePixelRatio || 1) * Math.max(1, 1 / s);
-    cv.width = Math.round(400 * dpr); cv.height = Math.round(344 * dpr);
-    conicCache = null;
-  }
-  addEventListener('resize', () => { size(); if (start !== null && performance.now() - start >= TL.total) render(TL.total); });
-  size();
-
-  // ---------- menu bar tone ----------
-  const menubar = $('menubar');
-  const tone = () => menubar.classList.toggle('on-dark', sheet.getBoundingClientRect().top < menubar.getBoundingClientRect().bottom - 10);
-  addEventListener('scroll', tone, { passive: true });
-  tone();
-
-  // ---------- logo: water drop in 14 dots, positions copied from the Figma Logo component ----------
-  (() => {
-    const DOTS = [[14.00, 1.84], [17.90, 6.06], [21.26, 10.52], [23.84, 15.34], [25.08, 20.90], [23.63, 26.10], [19.40, 29.54], [13.77, 30.64], [8.40, 29.46], [4.26, 25.93], [2.92, 20.69], [4.26, 15.11], [6.88, 10.31], [10.24, 5.90]];
-    const out = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84"/>`).join('');
-    $('logo').innerHTML = out;
+  // ---------- the morph: pulling the sheet up turns the preview into the full report ----------
+  // Follows the sheet's height every frame, so it tracks the finger and the glide alike. p = 0 at list height, 1 at full.
+  //   the preview fades out early; the report fades in after it;
+  //   the gauge leaves the preview and flies (growing) to where the report's big gauge sits, then hands over to it.
+  // With Reduce Motion on, no flying: the two just crossfade.
+  const morph = (() => {
+    const flyer = $('flyer'), frame = $('rframe'), prev = $('spreview'), xBtn = $('sClose');
+    const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const clamp = x => Math.min(1, Math.max(0, x));
+    let raf = 0;
+    const heroOf = () => { try { return frame.contentDocument.getElementById('hero'); } catch { return null; } };
+    const heroCv = () => { try { return frame.contentDocument.getElementById('cv'); } catch { return null; } };
+    function step() {
+      if (!tray.classList.contains('placing') || selected === null) { stop(); return; }
+      const lo = SHORT, hi = tallH();
+      const p = clamp((tray.offsetHeight - lo) / (hi - lo));
+      const b = BEACHES[selected];
+      prev.style.opacity = 1 - clamp(p / .35);
+      prev.style.pointerEvents = p > .2 ? 'none' : '';
+      frame.style.opacity = clamp((p - .2) / .7);
+      xBtn.style.opacity = clamp((p - .3) / .4);
+      xBtn.style.pointerEvents = p > .5 ? '' : 'none';
+      const hero = heroOf(), hcv = heroCv();
+      const fly = !still.matches && hero && p > .001 && p < .999;
+      $('spGauge').style.visibility = fly || p >= .999 ? 'hidden' : '';
+      if (hcv) hcv.style.visibility = fly || p < .999 && !still.matches ? 'hidden' : '';
+      if (fly) {
+        // start: the preview's gauge box. end: the report's gauge box (the hero is 328 wide; the arc's box starts at 25, 20)
+        const a = $('spGauge').getBoundingClientRect();
+        const fr = frame.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+        const hs = hr.width / 328;
+        const ex = fr.left + hr.left + 25 * hs, ey = fr.top + hr.top + 20 * hs, ek = hs;
+        const sk = a.width / 278;
+        const e = ease(clamp(p / .85));
+        const k = sk + (ek - sk) * e, x = a.left + (ex - a.left) * e, y = a.top + (ey - a.top) * e;
+        // the report shows Dockweiler for every beach for now, so the dot slides to its level too
+        const f = b.g + (.55 - b.g) * e, st = e < .5 ? b.s : 'caution';
+        drawGaugeOn(flyer, k, f, st, dpr);
+        // it fades down to 30% as it leaves the preview, stays faint in flight, and comes back to full
+        // over the last stretch, so it is solid again once the report is fully open
+        const smooth = t => t * t * (3 - 2 * t);
+        flyer.style.opacity = 1 - .7 * smooth(clamp(p / .15)) + .7 * smooth(clamp((p - .85) / .15));
+        flyer.style.left = (x - 16) + 'px'; flyer.style.top = (y - 16) + 'px';
+        flyer.style.display = 'block';
+      } else flyer.style.display = 'none';
+      raf = requestAnimationFrame(step);
+    }
+    function stop() {
+      cancelAnimationFrame(raf); raf = 0;
+      flyer.style.display = 'none'; prev.style.opacity = ''; frame.style.opacity = '';
+      $('spGauge').style.visibility = '';
+      const hcv = heroCv(); if (hcv) hcv.style.visibility = '';
+    }
+    return { start() { if (!raf) raf = requestAnimationFrame(step); }, stop };
   })();
+  // short sheet: tapping the report opens it to full height (dragging works too)
+  $('catch').addEventListener('click', () => { if (!dragged && !up) snapTo(true); });
 
-  // ---------- pull to refresh: pull down at the top of the page ----------
-  // While pulling: the page follows the finger with resistance, the logo stretches down a little
-  // and fades from black to a lighter grey. Let go past the trigger point and one white dot steps
-  // around the logo's 14 dots clockwise, one full round. Then the page slides back up and
-  // the logo fades back to black. No live data yet, so refreshData() is empty for now.
-  // Works with a finger on a phone, and with click-and-drag on a computer for testing.
-  const PULL_MAX = 140;                      // the page never moves further than this (px)
-  const PULL_TRIGGER = 64;                   // page offset that counts as "pulled far enough"
-  const PULL_HOLD = 36;                      // where the page waits while the dot goes round
-  const STRETCH_Y = .22, SQUEEZE_X = .06;    // logo stretch at the trigger point (22% taller, 6% narrower)
-  const LIGHT = [110, 118, 126];             // logo color at the trigger point (was 140, 150, 160: too pale for the white dot to show)
-  const STEP_MS = 45;                        // time the white dot spends on each logo dot (was 70); 15 steps ≈ 0.7 s per round
-  const page = document.querySelector('.page');
-  const logo = $('logo'), logoDots = [...logo.querySelectorAll('circle')];
-  // dot 0 is the top of the drop and the list runs clockwise: top, right side, bottom, left side, top
-  const ROUND = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0];
-  let pullState = 'idle', pullOff = 0, startY = null, tween = 0;
+  map.on('click', closePlace);
 
-  // offset: how far the page is moved; tint: 0 black → 1 light; stretch: 0 normal → 1 full stretch; lit: dot shown white
-  function paintPull(offset, tint, stretch, lit = -1) {
-    page.style.transform = offset > .5 ? `translateY(${offset}px)` : '';
-    const s = reduce ? 0 : stretch;
-    logo.style.transform = `translate(-50%,-50%) scale(${1 - SQUEEZE_X * s}, ${1 + STRETCH_Y * s})`;
-    const c = mix([0, 0, 0], LIGHT, tint);
-    logoDots.forEach((el, i) => { el.style.fill = i === lit ? '#fff' : `rgb(${c})`; });
-  }
-  function resetPull() {
-    page.style.transform = ''; logo.style.transform = '';
-    logoDots.forEach(el => { el.style.fill = ''; });
-    logo.classList.remove('pulling');
-    document.body.style.userSelect = '';
-    pullState = 'idle'; pullOff = 0;
-  }
-  function animatePull(ms, frame, done) {
-    cancelAnimationFrame(tween);
-    const t0 = performance.now();
-    tween = requestAnimationFrame(function step(now) {
-      const t = clamp((now - t0) / ms);
-      frame(t);
-      if (t < 1) tween = requestAnimationFrame(step); else if (done) done();
-    });
-  }
-  function refreshData() { /* placeholder data: nothing to fetch yet */ }
+  // ---------- tools ----------
+  // the target button and the water-drop logo both close any beach and zoom out to the whole bay
+  // (fitted to the short sheet, since the sheet may still be gliding down when the map starts moving)
+  const showAll = () => {
+    if (tray.classList.contains('placing')) closePlace(); else if (up) snapTo(false);
+    fitAll(true, SHORT);
+  };
+  $('fit').onclick = showAll;
+  $('logoBtn').onclick = showAll;
+  // Map never reloads the page (that would replay the opening animation). While a full report is open, it closes
+  // the report and shows the map with the list, like X; on the map itself it does nothing
+  $('mapPill').onclick = e => {
+    e.preventDefault();
+    if (up && tray.classList.contains('placing')) closePlace();
+  };
 
-  function pullStart(y) { if (pullState === 'idle' && window.scrollY <= 0) startY = y; }
-  function pullMove(y) {   // returns true when this move belongs to the pull, so the page shouldn't scroll
-    if (startY === null) return false;
-    const dy = y - startY;
-    if (pullState === 'idle') {
-      if (dy < 0) { startY = null; return false; }   // moving up: a normal scroll
-      if (dy === 0) return false;
-      pullState = 'pulling'; logo.classList.add('pulling'); document.body.style.userSelect = 'none';
-    }
-    if (pullState !== 'pulling') return false;
-    pullOff = PULL_MAX * (1 - Math.exp(-Math.max(0, dy) / (PULL_MAX * 2)));   // resistance: harder to pull the further it goes
-    const k = clamp(pullOff / PULL_TRIGGER);
-    paintPull(pullOff, k, k);
-    return true;
-  }
-  function pullEnd() {
-    startY = null;
-    if (pullState !== 'pulling') return;
-    const off0 = pullOff, k0 = clamp(off0 / PULL_TRIGGER);
-    if (off0 < PULL_TRIGGER) {   // not far enough: everything springs back
-      pullState = 'settling';
-      animatePull(300, t => { const e = 1 - eOutCubic(t); paintPull(off0 * e, k0 * e, k0 * e); }, resetPull);
-      return;
-    }
-    pullState = 'refreshing';
-    // 1. page eases to the hold spot, logo un-stretches but stays light
-    animatePull(250, t => { const e = eOutCubic(t); paintPull(lerp(off0, PULL_HOLD, e), 1, 1 - e); }, () => {
-      // 2. one white dot, one round, clockwise
-      animatePull(ROUND.length * STEP_MS, t => paintPull(PULL_HOLD, 1, 0, ROUND[Math.min(ROUND.length - 1, Math.floor(t * ROUND.length))]), () => {
-        refreshData();
-        // 3. page slides back up and the logo fades back to black
-        animatePull(450, t => { const e = eOutCubic(t); paintPull(PULL_HOLD * (1 - e), 1 - e, 0); }, resetPull);
-      });
-    });
-  }
-  addEventListener('touchstart', e => { if (e.touches.length === 1) pullStart(e.touches[0].clientY); }, { passive: true });
-  addEventListener('touchmove', e => { if (pullMove(e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
-  addEventListener('touchend', pullEnd);
-  addEventListener('touchcancel', pullEnd);
-  addEventListener('mousedown', e => { if (e.button === 0) pullStart(e.clientY); });
-  addEventListener('mousemove', e => { if (pullMove(e.clientY)) { e.preventDefault(); getSelection().removeAllRanges(); } });
-  addEventListener('mouseup', pullEnd);
-
-  // ---------- history: filled = prediction matched the lab test, hollow = didn't, tiny = no lab test ----------
-  const LAB_DAYS = [0, 3, 7, 11, 14, 18, 21, 25], MISS = [11];  // day index 0 = Nov 1, 29 = today (Nov 30); last test Nov 26, same as the lab card
-  function drawHistory(range) {
-    const first = 30 - range, dots = $('dots');
-    let html = '', tests = 0, hits = 0;
-    for (let i = first; i < 30; i++) {
-      if (LAB_DAYS.includes(i)) { tests++; const miss = MISS.includes(i); if (!miss) hits++; html += `<i class="${miss ? 'miss' : 'match'}"></i>`; }
-      else html += '<i class="none"></i>';
-    }
-    dots.innerHTML = html;
-    dots.setAttribute('aria-label', `Last ${range} days: ${tests} lab tests, prediction matched ${hits}`);
-    $('axisStart').textContent = range === 30 ? 'NOV 1' : 'NOV 24';
-    $('histSummary').innerHTML = `Current matched the lab result on <span class="bright">${hits} of ${tests}</span> test days.`;
-    document.querySelectorAll('[data-range]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.range === range)));
-  }
-  document.querySelectorAll('[data-range]').forEach(b => b.addEventListener('click', () => drawHistory(+b.dataset.range)));
-  drawHistory(30);
-
-  requestAnimationFrame(tick);
-})();
-
-  // ---------- Safari edge color ----------
-  // Safari fills the strip under the clock (before scrolling) and the strip below the end of the page
-  // with the page's background color. Sky at the top, sand once scrolled, so each strip matches what it touches.
-  const SKY = '#c6d6e4', SAND = '#d1cfcc';
-  const edgeColor = () => { document.body.style.backgroundColor = window.scrollY < 40 ? SKY : SAND; };
-  edgeColor();
-  window.addEventListener('scroll', edgeColor, { passive: true });
-
-  // ---------- no pinch zoom ----------
-  // iOS Safari ignores user-scalable=no, so stop its pinch gesture directly (feels like an app).
+  // ---------- no page zoom (same as the report) ----------
+  // iOS Safari ignores user-scalable=no, so stop its pinch gesture directly. The map's own pinch zoom still works.
   ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-  // Fallback for double-tap zoom: if a second tap lands within 300 ms of the first, cancel it.
+  // Fallback for double-tap zoom on plain text and card areas (buttons and the map are left alone,
+  // so tapping zoom-out quickly still counts every tap)
   let lastTap = 0;
   document.addEventListener('touchend', e => {
+    if (e.target.closest('#map, button, a')) return;
     const now = Date.now();
     if (now - lastTap < 300) e.preventDefault();
     lastTap = now;
   }, { passive: false });
+
+  // ---------- opening: the QR code on the beacon opens this page ----------
+  // It opens on the beach whose beacon was scanned, with its full report already pulled up; the report plays the long
+  // opening animation (report.html?embed&intro). Pull the sheet down, or tap X, to see the map.
+  // Close in, like the reference, so the neighbours read as separate places; the target button zooms out to the whole bay.
+  map.setView(home.at, 12.75, { animate: false });
+  requestAnimationFrame(() => {
+    select(BEACHES.indexOf(home), true);
+    const tools = document.querySelector('.tools');
+    tools.style.transition = 'none';                       // the target button starts hidden, without a fade
+    up = true; tray.classList.add('up'); setH(tallH());   // straight to full height, no glide
+    requestAnimationFrame(() => requestAnimationFrame(() => { tools.style.transition = ''; }));
+    grab.setAttribute('aria-expanded', true); grab.setAttribute('aria-label', 'Show fewer beaches');
+    markMap();   // opens on the report, so Map starts unhighlighted
+  });
+})();
 </script>
 </body>
 </html>

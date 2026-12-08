@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mockup · Beach preview in the sheet</title>
+<!-- Design mockup (Dec 7, 2026): ways to show a tapped beach inside the Beaches sheet at its short (list) height,
+     before it is pulled up into the full report. Text sizes copy the Beaches list card:
+       title 22/28 light (like "Beaches"), main line 16/21 (like a beach name), small line 12/16 (like the distance),
+       mono labels 11px (like the status pills).
+     The gauge carries the report's dot-matrix status word inside it.
+     Every number here is a placeholder, not a real sample. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root {
+  color-scheme: dark;
+  --text: "Geist", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --app-text: #f5f5f7; --app-text-2: rgba(255,255,255,.85); --app-dim: rgba(245,245,247,.55);
+  --app-hairline: rgba(255,255,255,.16);
+  --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;
+  --edge: #0a1a26;
+  --short: 270px;   /* the sheet's height with the list at 3 rows, measured on the map page */
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--edge); color: var(--app-text); font-family: var(--text); padding: 16px 0 60px;
+  -webkit-text-size-adjust: 100%; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+h1.page { font: 300 22px/28px var(--text); margin: 0 20px 4px; }
+.intro { font: 400 13px/18px var(--text); color: var(--app-dim); margin: 0 20px 14px; }
+.mono { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text-2); }
+.dim { color: var(--app-dim); }
+
+/* controls */
+.controls { display: flex; flex-direction: column; gap: 8px; margin: 0 20px 18px; }
+.seg { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.seg .k { font: 400 9px/12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-dim); width: 54px; }
+.seg button { height: 28px; padding: 0 11px; border-radius: 999px; font: 400 12px/16px var(--text); background: rgba(255,255,255,.08); }
+.seg button[aria-pressed="true"] { background: rgba(255,255,255,.62); color: #0a1a26; font-weight: 500; }
+
+.opt { margin: 0 0 26px; }
+.label { display: flex; flex-direction: column; gap: 2px; margin: 0 20px 8px; }
+.label b { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; font-weight: 400; }
+.label span { font: 400 13px/18px var(--text); color: var(--app-dim); }
+
+/* one phone-width strip of map with the sheet sitting at its bottom, like the real page */
+.stage { position: relative; height: calc(var(--short) + 70px); max-width: 430px; margin: 0 auto; overflow: hidden; }
+.stage .map { position: absolute; inset: 0; background: var(--edge); }
+.stage .map .leaflet-tile-pane { filter: saturate(.9) brightness(.8) contrast(1.08); }
+.tray {
+  position: absolute; left: 10px; right: 10px; bottom: 0; height: var(--short); z-index: 500;
+  border-radius: 32px; padding: 18px 18px 16px; overflow: hidden;
+  background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62));
+  border: 1px solid rgba(255,255,255,.16);
+  backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.tray::before { content: ""; position: absolute; left: 50%; top: 7px; width: 54px; height: 4px; margin-left: -27px;
+  border-radius: 2px; background: rgba(255,255,255,.32); }
+
+/* shared pieces */
+.head { display: flex; align-items: flex-start; gap: 10px; }
+.head .t { flex: 1; min-width: 0; }
+.head .name { font: 300 22px/28px var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head .sub { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }
+.x { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); }
+.spill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.spill .sdot { width: 7px; height: 7px; border-radius: 50%; }
+.spill .sdot.hollow { background: none !important; border: 1.5px solid var(--nodata); }
+.spill .mono { color: var(--app-text); font-size: 10px; }
+.big { font: 400 16px/21px var(--text); }          /* = a beach name in the list */
+.small { font: 400 12px/16px var(--text); }        /* = a distance in the list */
+.bubble { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; background: rgba(255,255,255,.14); flex: none; }
+
+/* the box the content sits in: switchable, to compare with the report's glass cards and the map card's navy panel */
+.box { border-radius: 20px; }
+body[data-box="glass"] .box { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }
+body[data-box="navy"] .box { background: rgba(0,0,0,.42); }
+body[data-box="none"] .box { background: none; }
+
+/* gauge with its dot-matrix word in the middle */
+.gauge { position: relative; flex: none; }
+.gauge canvas { position: absolute; left: -16px; top: -16px; }
+.gauge .w { position: absolute; left: 0; right: 0; display: flex; justify-content: center; color: var(--app-text); }
+.gauge .w svg { display: block; overflow: visible; }
+.gauge .lbl { position: absolute; left: 0; right: 0; text-align: center; font-size: 8px; line-height: 10px; color: var(--app-dim); }
+.nodata .gauge .w { color: var(--app-dim); }
+
+/* A · gauge + message */
+.A .body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 16px; padding: 12px 14px; }
+.A .msg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.A .adv { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.A .adv i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-dim); flex: none; }
+
+/* A2 · same as A, but the panel has no bottom: its side walls run straight down into the sheet's bottom edge,
+   so it reads as continuing below (pull up for more). The sheet's own rounded outline cuts it off. */
+.tray.A2 { padding-bottom: 0; }
+.A2 .body { align-items: flex-start; padding-top: 18px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+body[data-box="glass"] .A2 .body { border-bottom: 0; }
+
+/* A3 · A2, but the sheet shrinks to fit the content (Apple Maps style: each place card has its own height) */
+.stage .tray.A3 { height: auto; }
+.A3 .body { flex: none; padding-bottom: 18px; }
+
+/* A4 · A2 with a bigger gauge that fills more of the panel's height */
+.A4 .body { gap: 12px; padding-left: 10px; }
+
+/* A5 · bigger gauge, then the report itself starts in the gap: its label and the tops of the first two tiles,
+   cut off by the sheet's edge. Pulling up reveals the rest; these tiles are in the full report too. */
+.A5 .body { flex-direction: column; align-items: stretch; gap: 8px; padding-top: 12px; }
+.A5 .row { display: flex; align-items: center; gap: 14px; }
+.A5 .slice .mono { font-size: 11px; color: var(--app-dim); padding: 0 2px; }
+.A5 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.A5 .tile { border-radius: 16px; padding: 10px 12px; min-height: 80px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }
+.A5 .tile .top { display: flex; align-items: center; justify-content: space-between; }
+.A5 .tile .top .mono { font-size: 10px; letter-spacing: .06em; color: var(--app-text-2); padding: 0; }
+.A5 .tile .v { font: 300 26px/30px var(--text); margin-top: 6px; }
+.A5 .tile .v small { font-size: 12px; color: var(--app-dim); margin-left: 3px; }
+
+/* B · gauge + today's four factors */
+.B .body { flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 14px; }
+.B .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; min-width: 0; }
+.B .f .top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.B .f .mono { font-size: 10px; letter-spacing: .06em; color: var(--app-dim); white-space: nowrap; }
+.B .f .bubble { width: 16px; height: 16px; }
+.B .f .v { font: 400 16px/21px var(--text); margin-top: 3px; white-space: nowrap; }
+.B .f .v small { font-size: 12px; color: var(--app-dim); margin-left: 2px; }
+.B .reason { font: 400 12px/16px var(--text); color: var(--app-text-2); margin-top: -2px; }
+
+/* C · gauge + message, with a factor strip underneath */
+.C .top { display: flex; align-items: center; gap: 14px; padding: 0 2px; }
+.C .msg { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.C .strip { display: grid; grid-template-columns: repeat(4, 1fr); padding: 10px 4px; margin-top: auto; }
+.C .strip .f { display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+.C .strip .f + .f::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 1px; background: var(--app-hairline); }
+.C .strip .mono { font-size: 9px; letter-spacing: .06em; color: var(--app-dim); }
+.C .strip .v { font: 400 14px/19px var(--text); display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.C .strip svg { opacity: .8; }
+
+/* D · centred gauge, report-style: the top of the full report in miniature, with the reason and the pill either side */
+.D .mid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 6px 12px; }
+.D .l { display: flex; flex-direction: column; gap: 6px; }
+.D .r { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; text-align: right; }
+.D .r .row .mono { font-size: 9px; color: var(--app-dim); letter-spacing: .06em; display: block; }
+.D .r .row .v { font: 400 14px/19px var(--text); }
+</style>
+</head>
+<body data-box="glass" data-b="dockweiler">
+<h1 class="page">Beach preview options</h1>
+<p class="intro">What the Beaches sheet shows after you tap a dot, before you pull it up. Same size as the list. Text sizes match the list. Numbers are placeholders.</p>
+
+<div class="controls">
+  <div class="seg" id="segB"><span class="k">Beach</span>
+    <button data-v="dockweiler" aria-pressed="true">Dockweiler</button>
+    <button data-v="malibu" aria-pressed="false">Malibu</button>
+    <button data-v="smp" aria-pressed="false">Santa Monica Pier</button>
+    <button data-v="elseg" aria-pressed="false">El Segundo</button>
+  </div>
+  <div class="seg" id="segBox"><span class="k">Panel</span>
+    <button data-v="glass" aria-pressed="true">Glass (report)</button>
+    <button data-v="navy" aria-pressed="false">Navy (map card)</button>
+    <button data-v="none" aria-pressed="false">None</button>
+  </div>
+</div>
+
+<div id="opts"></div>
+
+<script>
+// ---------- placeholder beaches ----------
+const BEACHES = {
+  dockweiler: { name: 'Dockweiler', dist: '0.4 mi', s: 'caution', g: .55, reason: 'Bacteria elevated after rain.',
+    advice: 'Wait 24–48 hours before swimming.',
+    f: [['72h Rain', '1.2″', '', 'down'], ['Waves', '4–5', 'ft', 'down'], ['UV', '7', 'High', 'up'], ['Tide', '3.2', 'ft', 'flat']] },
+  malibu: { name: 'Malibu Surfrider', dist: '15.6 mi', s: 'good', g: .84, reason: 'Clean water, dry week.',
+    advice: 'Good for swimming today.',
+    f: [['72h Rain', '0″', '', 'flat'], ['Waves', '2–3', 'ft', 'flat'], ['UV', '8', 'High', 'up'], ['Tide', '3.0', 'ft', 'flat']] },
+  smp: { name: 'Santa Monica Pier', dist: '6.4 mi', s: 'poor', g: .12, reason: 'Runoff near the pier after rain.',
+    advice: 'Avoid swimming today.',
+    f: [['72h Rain', '1.4″', '', 'down'], ['Waves', '5–6', 'ft', 'down'], ['UV', '3', 'Mod', 'flat'], ['Tide', '4.1', 'ft', 'down']] },
+  elseg: { name: 'El Segundo', dist: '1.6 mi', s: 'nodata', g: 0, reason: 'No recent sample.', stale: 'No update since Nov 12',
+    advice: 'Check the county site before swimming.',
+    f: [['72h Rain', '—', '', ''], ['Waves', '—', '', ''], ['UV', '—', '', ''], ['Tide', '—', '', '']] },
+};
+const WORD = { good: 'Good', caution: 'Caution', poor: 'Poor', nodata: 'No data' };
+const ARROW = {
+  down: '<path d="M6 1.5V10.5M2.5 7L6 10.5L9.5 7"/>',
+  up: '<path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5"/>',
+  flat: '<path d="M2.5 6H9.5"/>',
+};
+const arrow = (d, size = 10) => d ? `<svg width="${size}" height="${size}" viewBox="0 0 12 12" fill="none" stroke="#f5f5f7" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ARROW[d]}</svg>` : '';
+const bubble = d => d ? `<span class="bubble">${arrow(d)}</span>` : '';
+const pill = s => `<span class="spill"><span class="sdot${s === 'nodata' ? ' hollow' : ''}" style="background:var(--${s})"></span><span class="mono">${WORD[s]}</span></span>`;
+const X = '<span class="x" aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l8 8M10 2l-8 8"/></svg></span>';
+const head = (b, sub) => `<div class="head"><div class="t"><div class="name">${b.name}</div><div class="sub">${b.stale || sub}</div></div>${X}</div>`;
+
+// ---------- dot-matrix word, same 5×7 round-dot letters as the report ----------
+const GLYPHS = {
+  A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+  C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+  D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+  G: ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+  I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
+  N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+  O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+  P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+  R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+  T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+  U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+  ' ': ['...','...','...','...','...','...','...'],
+};
+function matrix(text, pitch) {
+  const r = pitch * .39, chars = [...text.toUpperCase()];   // same dot-to-gap ratio as the report (2.0 / 5.1)
+  let c0 = 0, dots = '';
+  chars.forEach((ch, i) => {
+    const g = GLYPHS[ch] || GLYPHS[' '], x0 = c0;
+    g.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === '#') dots += `<circle cx="${(r + (x0 + x) * pitch).toFixed(2)}" cy="${(r + y * pitch).toFixed(2)}" r="${r.toFixed(2)}"/>`;
+    }));
+    c0 += g[0].length + (i < chars.length - 1 ? 1 : 0);
+  });
+  const w = (c0 - 1) * pitch + r * 2, h = 6 * pitch + r * 2;
+  return `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" fill="currentColor" aria-hidden="true">${dots}</svg>`;
+}
+
+// ---------- gauge: the report's horseshoe, k = size relative to the report's (1 = full size) ----------
+const RED = [255, 69, 58], YEL = [255, 214, 10], GRN = [48, 209, 88];
+const STEP = 360 / 46, A0 = 270 - (STEP / 2 + 17 * STEP), SPAN = 2 * (STEP / 2 + 17 * STEP);
+const STOPS = [[0, RED], [.12, RED], [.40, YEL], [.58, YEL], [.82, GRN], [1, GRN]];
+const rgb = c => `rgb(${c})`, ang = p => (A0 + SPAN * p) * Math.PI / 180;
+const dpr = devicePixelRatio || 1;
+function drawGauge(cv, k, f, s) {
+  const pad = 16, W = 278 * k + pad * 2, H = 243 * k + pad * 2;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const CX = pad + 139 * k, CY = pad + 139 * k, R = 130 * k, SW = Math.max(18 * k, 4.3);
+  const arc = (p0, p1, style, a) => { if (p1 - p0 < .001) return; ctx.save(); ctx.globalAlpha = a; ctx.lineWidth = SW;
+    ctx.lineCap = 'round'; ctx.strokeStyle = style; ctx.beginPath(); ctx.arc(CX, CY, R, ang(p0), ang(p1)); ctx.stroke(); ctx.restore(); };
+  if (s === 'nodata') { arc(0, 1, '#f5f5f7', .14); return; }
+  let paint = rgb(s === 'good' ? GRN : s === 'poor' ? RED : YEL);
+  if (ctx.createConicGradient) {
+    paint = ctx.createConicGradient(ang(0), CX, CY);
+    for (const [p, c] of STOPS) paint.addColorStop(p * SPAN / 360, rgb(c));
+    paint.addColorStop(SPAN / 360 + .04, rgb(GRN)); paint.addColorStop(.97, rgb(RED)); paint.addColorStop(1, rgb(RED));
+  }
+  arc(0, 1, paint, .14); arc(0, f, paint, 1);
+  const x = CX + R * Math.cos(ang(f)), y = CY + R * Math.sin(ang(f));
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 2 + 5 * k; ctx.shadowOffsetY = 1 + k;
+  ctx.fillStyle = '#f5f5f7'; ctx.beginPath(); ctx.arc(x, y, Math.max(13 * k, 3.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
+}
+// gauge markup; the word is centred on the ring's centre, like the report. label = the small "Water quality" line above it
+const gauge = (b, k, pitch, label) => `<div class="gauge" data-k="${k}" style="width:${278 * k}px;height:${243 * k}px">
+  <canvas aria-hidden="true"></canvas>
+  ${label ? `<div class="lbl mono" style="top:${139 * k - 3.5 * pitch - 14}px">Water quality</div>` : ''}
+  <div class="w" style="top:${139 * k - 3.3 * pitch}px">${matrix(WORD[b.s], pitch)}</div></div>`;
+
+// ---------- the options ----------
+const OPTIONS = [
+  ['A', 'A · Gauge + message', 'The report\'s top half: verdict, why, what to do, advisories',
+    b => `${head(b, b.dist)}
+      <div class="box body">${gauge(b, .42, 1.8)}
+        <div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div>
+          <div class="adv small dim"><i></i>No active advisories</div></div></div>`],
+  ['A2', 'A2 · Gauge + message, open bottom', 'Same as A, but the panel runs off the bottom edge, as if it continues below',
+    b => `${head(b, b.dist)}
+      <div class="box body">${gauge(b, .42, 1.8)}
+        <div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div>
+          <div class="adv small dim"><i></i>No active advisories</div></div></div>`],
+  ['A3', 'A3 · Open bottom, sheet shrinks to fit', 'The sheet gets shorter when a beach opens, so there is no gap; more map shows',
+    b => `${head(b, b.dist)}
+      <div class="box body">${gauge(b, .42, 1.8)}
+        <div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div>
+          <div class="adv small dim"><i></i>No active advisories</div></div></div>`],
+  ['A4', 'A4 · Open bottom, bigger gauge', 'Same sheet height; the gauge grows to fill more of the panel',
+    b => `${head(b, b.dist)}
+      <div class="box body">${gauge(b, .56, 2.4)}
+        <div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div>
+          <div class="adv small dim"><i></i>No active advisories</div></div></div>`],
+  ['A5', 'A5 · Bigger gauge + the report starting below', 'The gap shows the start of the report (its first two tiles), cut off by the edge',
+    b => `${head(b, b.dist)}
+      <div class="box body"><div class="row">${gauge(b, .44, 1.9)}
+        <div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div>
+          <div class="adv small dim"><i></i>No active advisories</div></div></div>
+        <div class="slice"><div class="mono">Today’s report</div>
+          <div class="tiles">${b.f.slice(0, 2).map(([l, v, u, d]) => `<div class="tile"><div class="top"><span class="mono">${l}</span>${bubble(d)}</div>
+            <div class="v">${v}${u ? `<small>${u}</small>` : ''}</div></div>`).join('')}</div></div></div>`],
+  ['B', 'B · Gauge + today\'s factors', 'The four report tiles in miniature, with an arrow for better or worse',
+    b => `${head(b, b.reason)}
+      <div class="box body">${gauge(b, .4, 1.7)}
+        <div class="grid">${b.f.map(([l, v, u, d]) => `<div class="f"><div class="top"><span class="mono">${l}</span>${bubble(d)}</div>
+          <div class="v">${v}${u ? `<small>${u}</small>` : ''}</div></div>`).join('')}</div></div>`],
+  ['C', 'C · Gauge, message and a factor strip', 'Most information: verdict and advice up top, the four factors in one row below',
+    b => `${head(b, b.dist)}
+      <div class="top">${gauge(b, .34, 1.45)}
+        <div class="msg"><div class="big">${b.reason}</div><div class="small dim">${b.advice}</div></div></div>
+      <div class="box strip">${b.f.map(([l, v, u, d]) => `<div class="f"><span class="mono">${l}</span>
+        <span class="v">${v}${u && u !== 'High' && u !== 'Mod' ? `<span class="small dim">${u}</span>` : ''}${arrow(d, 9)}</span></div>`).join('')}</div>`],
+  ['D', 'D · Centred gauge', 'Closest to the full report: big centred gauge with its label, details on both sides',
+    b => `${head(b, b.dist)}
+      <div class="box mid">
+        <div class="l">${pill(b.s)}<div class="small" style="color:var(--app-text-2)">${b.reason}</div></div>
+        ${gauge(b, .46, 1.95, true)}
+        <div class="r">${b.f.slice(0, 2).map(([l, v, u]) => `<div class="row"><span class="mono">${l}</span><span class="v">${v}${u ? ` <span class="small dim">${u}</span>` : ''}</span></div>`).join('')}</div>
+      </div>`],
+];
+
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+document.getElementById('opts').innerHTML = OPTIONS.map(([k, name, note]) => `
+  <section class="opt">
+    <div class="label"><b>${name}</b><span>${note}</span></div>
+    <div class="stage"><div class="map" id="m-${k}"></div><div class="tray ${/^A\d/.test(k) ? 'A A2 ' : ''}${k}" id="t-${k}"></div></div>
+  </section>`).join('');
+OPTIONS.forEach(([k]) => {
+  const m = L.map('m-' + k, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
+    doubleClickZoom: false, touchZoom: false, boxZoom: false, keyboard: false });
+  L.tileLayer(TILES, { maxZoom: 18 }).addTo(m);
+  m.setView([33.93, -118.4385], 14, { animate: false });
+});
+
+function render() {
+  const b = BEACHES[document.body.dataset.b];
+  OPTIONS.forEach(([k, , , fn]) => {
+    const t = document.getElementById('t-' + k);
+    t.innerHTML = fn(b);
+    t.classList.toggle('nodata', b.s === 'nodata');
+    t.querySelectorAll('.gauge').forEach(g => drawGauge(g.querySelector('canvas'), +g.dataset.k, b.g, b.s));
+  });
+}
+function seg(id, key) {
+  const el = document.getElementById(id);
+  el.addEventListener('click', e => {
+    const btn = e.target.closest('button'); if (!btn) return;
+    el.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === btn));
+    document.body.dataset[key] = btn.dataset.v; render();
+  });
+}
+seg('segB', 'b'); seg('segBox', 'box');
+document.fonts.ready.then(render); render();
+</script>
+</body>
+</html>
