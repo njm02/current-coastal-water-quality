@@ -365,7 +365,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
         <div class="spmsg">
           <div class="big" id="spReason"></div>
           <div class="small" id="spAdvice"></div>
-          <div class="small adv"><i></i>No active advisories</div>
+          <div class="small adv"><i></i><span id="spAdv"></span></div>
         </div>
       </div>
       <button class="spmore" type="button" id="spMore"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5"/></svg>Full report</button>
@@ -384,6 +384,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
 <canvas id="flyer" aria-hidden="true"></canvas>
 <div id="tflyer" aria-hidden="true"></div>
 
+<script src="reports-data.js"></script>   <!-- the ten beaches' statuses and full reports (sample data) -->
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -393,23 +394,14 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   const drop = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84" fill="currentColor"/>`).join('');
   $('logo').innerHTML = drop;
 
-  // ---------- beaches, north to south. PLACEHOLDER statuses, not real predictions ----------
-  // Dockweiler, Playa del Rey, Venice and Manhattan match the report's Nearby beaches card.
+  // ---------- beaches, north to south: from reports-data.js (Dec 8), sample data, not real predictions ----------
+  // One shared scenario: a small storm ended Thursday afternoon; each beach's status comes from how it handles runoff.
   // g: where the gauge's white dot sits (0 = red end, 1 = green end), as in the report's hero gauge.
   // reason: a very short why. stale: only for a beach whose data is out of step with the rest; shown under its name.
+  // id: used in the ?scan= and ?beach= links, and picks the beach's own full report.
   const UPDATED = 'Updated Nov 30 · 7:23 AM';   // one prediction run updates every beach at once
-  const BEACHES = [
-    { name: 'Malibu Surfrider', at: [34.0352, -118.6790], s: 'good',    g: .84, reason: 'Clean water, dry week.' },
-    { name: 'Will Rogers',      at: [34.0360, -118.5395], s: 'good',    g: .90, reason: 'Clean water, dry week.' },
-    { name: 'Santa Monica Pier',at: [34.0080, -118.4995], s: 'poor',    g: .12, reason: 'Runoff near the pier after rain.' },
-    { name: 'Venice Beach',     at: [33.9852, -118.4755], s: 'caution', g: .50, reason: 'Bacteria elevated after rain.' },
-    { name: 'Playa del Rey',    at: [33.9585, -118.4560], s: 'poor',    g: .20, reason: 'Runoff from Ballona Creek.' },
-    { name: 'Dockweiler Beach', at: [33.9300, -118.4385], s: 'caution', g: .55, reason: 'Bacteria elevated after rain.', mine: true, id: 'dockweiler' },
-    { name: 'El Segundo',       at: [33.9085, -118.4262], s: 'nodata',  g: 0,   reason: 'No recent sample.', stale: 'No update since Nov 12' },
-    { name: 'Manhattan Beach',  at: [33.8845, -118.4130], s: 'good',    g: .80, reason: 'Clean water, dry week.' },
-    { name: 'Hermosa Beach',    at: [33.8620, -118.4020], s: 'good',    g: .88, reason: 'Clean water, dry week.' },
-    { name: 'Redondo Beach',    at: [33.8430, -118.3960], s: 'caution', g: .62, reason: 'Slightly elevated near the harbor.' },
-  ];
+  const BEACHES = REPORTS.map(r => ({ name: r.name, at: r.at, s: r.s, g: r.g, reason: r.reason, id: r.id, advisory: r.advisory,
+    mine: r.id === 'dockweiler' }));
   $('tUpdated').textContent = UPDATED;
   const WORD = { good: 'Good', caution: 'Caution', poor: 'Poor', nodata: 'No data' };
   const home = BEACHES.find(b => b.mine);
@@ -429,7 +421,10 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   // ?layout= (for the Dec 7 side-by-side page compare-report-top.html): passed on to the report (layout=3 shows the
   // version that wasn't chosen), and it skips the long opening animation so both open straight to the report
   const layout = params.get('layout');
-  document.getElementById('rframe').src = 'report.html?embed' + (scanned && !layout ? '&intro' : '') + (layout ? '&layout=' + layout : '');
+  const opening = scanned || linked;
+  let reportFor = opening ? opening.id || slug(opening.name) : 'dockweiler';   // whose report the sheet holds (none given: Dockweiler)
+  document.getElementById('rframe').src = 'report.html?embed' + (opening ? '&beach=' + (opening.id || slug(opening.name)) : '')
+    + (scanned && !layout ? '&intro' : '') + (layout ? '&layout=' + layout : '');
   if (location.search) history.replaceState(null, '', location.pathname + location.hash);
   const miles = (a, b) => { // straight-line distance, for the list
     const R = 3958.8, r = d => d * Math.PI / 180;
@@ -748,7 +743,11 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       $('list').scrollTo({ top: rows[i].offsetTop, behavior: 'smooth' }); // selected beach becomes the top row
 
     // the sheet keeps its size; its content becomes the beach's preview
-    if (!tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo(0, 0);
+    // the full report behind the preview becomes this beach's own report. replace(): swapping it doesn't add a step
+    // to the browser's Back button. A beach that's already loaded (e.g. right after a scan) keeps its page.
+    const want = b.id || slug(b.name);
+    if (want !== reportFor) { reportFor = want; $('rframe').contentWindow.location.replace('report.html?embed&beach=' + want); }
+    else if (!tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo(0, 0);
     $('spName').textContent = b.name;
     $('spSub').textContent = b.stale || (b.mine ? 'Your beacon' : miles(home.at, b.at).toFixed(1) + ' mi');  // same as its list row
     $('spWord').innerHTML = matrix(WORD[b.s], 1.8);
@@ -756,6 +755,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     $('spGauge').setAttribute('aria-label', `Water quality: ${WORD[b.s]}`);
     $('spReason').textContent = b.reason;
     $('spAdvice').textContent = ADVICE[b.s];
+    $('spAdv').textContent = b.advisory[0];   // same advisory as the report (its full wording, with the time, is there)
     tray.classList.add('placing');
     if (up) snapTo(false);
     morph.start();
@@ -847,9 +847,8 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
         const sk = a.width / 278;
         const e = ease(clamp(p / .85));
         const k = sk + (ek - sk) * e, x = a.left + (ex - a.left) * e, y = a.top + (ey - a.top) * e;
-        // the report shows Dockweiler for every beach for now, so the dot slides to its level too
-        const f = b.g + (.55 - b.g) * e, st = e < .5 ? b.s : 'caution';
-        drawGaugeOn(flyer, k, f, st, dpr);
+        // same beach in both, so the gauge keeps its level and colour as it flies
+        drawGaugeOn(flyer, k, b.g, b.s, dpr);
         // it fades down to 30% as it leaves the preview, stays faint in flight, and comes back to full
         // over the last stretch, so it is solid again once the report is fully open
         const smooth = t => t * t * (3 - 2 * t);
@@ -870,8 +869,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
         // line boxes: the preview's is 28px tall for 22px text, the report's 34px for 28px, so line up the text's middle
         const sy = a.top + a.height / 2 - 34 * (22 / 28) / 2, ey = fr.top + t.top;
         const x = a.left + (fr.left + t.left - a.left) * e, y = sy + (ey - sy) * e;
-        // (every beach opens Dockweiler's report for now, so the name changes to the report's halfway)
-        tflyer.textContent = e < .5 ? b.name : title.textContent;
+        tflyer.textContent = b.name;
         tflyer.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
         tflyer.style.display = 'block';
       } else tflyer.style.display = 'none';
