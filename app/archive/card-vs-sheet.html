@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- ARCHIVED Dec 7, 2026 for reference: the Card vs Sheet comparison (Test toggle, ?mode=card or ?mode=sheet). Sheet was chosen and lives on in app/index.html. Links point at the archived report-page.html. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -177,11 +178,11 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
 .peek .go { color: var(--app-text); width: 28px; height: 28px; display: grid; place-items: center; margin: -3px -4px 0 0; }
 /* the dark panel (Dec 7, option E in mockup-peek-card.html): a small version of the report's horseshoe gauge, with the
    status bubble and a short reason beside it. Replaces the Enterococci lab number, which is days old by the time it arrives. */
-.peek .inner { border-radius: 18px; padding: 12px; background: rgba(0,0,0,.42); display: flex; align-items: center; gap: 12px; }
-.peek .gauge { flex: none; position: relative; width: 67px; height: 58px; }
-.peek .gauge canvas { position: absolute; left: -16px; top: -16px; width: 99px; height: 90px; }
-.peek .side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
-.peek .reason { font: 300 12px/16px var(--text); color: var(--app-text-2); padding-left: 2px; }
+.bpanel { border-radius: 18px; padding: 12px; background: rgba(0,0,0,.42); display: flex; align-items: center; gap: 12px; }
+.bpanel .gauge { flex: none; position: relative; width: 67px; height: 58px; }
+.bpanel .gauge canvas { position: absolute; left: -16px; top: -16px; width: 99px; height: 90px; }
+.bpanel .side { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.bpanel .reason { font: 300 12px/16px var(--text); color: var(--app-text-2); padding-left: 2px; }
 .spill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .spill .sdot { width: 7px; height: 7px; border-radius: 50%; }
 .spill .sdot.hollow { background: none !important; border: 1.5px solid var(--nodata); }
@@ -243,6 +244,56 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
 .beachrow .name { font: 400 16px/21px var(--text); }
 .beachrow .dist { font: 400 12px/16px var(--text); color: var(--app-dim); }
 
+/* ---------- TEST (Dec 7, branch card-vs-sheet): two ways to show a tapped beach, switched with the Card / Sheet toggle ----------
+   Card: the floating card from before, now parked in one spot under the top buttons; it closes when its dot leaves the screen.
+   Sheet: no floating card. The Beaches sheet turns into the beach (name, X, gauge, status, reason); X goes back to the list. */
+.compare { position: fixed; z-index: 600; left: calc(max(10px, (100% - 440px) / 2) + 2px); bottom: 300px;
+  display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; }
+.compare .k { font: 400 9px/12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-dim); padding: 0 6px 0 8px; }
+.compare button { height: 30px; padding: 0 12px; border-radius: 999px; font: 400 12px/16px var(--text); }
+.compare button[aria-pressed="true"] { background: rgba(255,255,255,.62); color: #0a1a26; font-weight: 500; }
+body.sheet-up .compare { opacity: 0; pointer-events: none; }
+body.mode-card .peek { left: calc(max(10px, (100% - 440px) / 2)); top: 68px; --ox: 0%; }
+/* the report inside the sheet: fills the whole sheet, under the grabber line and the X */
+.rwrap { position: absolute; inset: 0; visibility: hidden; border-radius: inherit; overflow: hidden; }
+.tray.placing .rwrap { visibility: visible; }
+.tray.placing .thead, .tray.placing .list { visibility: hidden; }
+.rwrap iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+/* while the sheet is short, a clear layer over the report catches the finger, so dragging pulls the sheet up
+   (and a tap opens it). Once it is tall, only a strip along the top stays, for dragging it back down;
+   the rest of the report scrolls. */
+.catch { position: absolute; inset: 0; }
+.tray.placing.up .catch { bottom: auto; height: 40px; }
+.grabber { z-index: 3; }
+.rclose { position: absolute; z-index: 3; top: 16px; right: 16px; transition: opacity .15s; }
+/* the preview at list height (Dec 7, option "A + Full report line" in mockup-preview-cues.html): name and distance,
+   then a glass panel like the report's cards with the gauge (status word inside, as in the report), the reason, the
+   advice and advisories, then a small "Full report" line that says the sheet opens. Text sizes match the Beaches list.
+   Pulling the sheet up (or tapping) fades it into the full report while its gauge flies into the report's big one. */
+.spreview { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 18px 18px 14px;
+  display: flex; flex-direction: column; gap: 12px; }
+.spreview .head { display: flex; align-items: flex-start; gap: 10px; }
+.spreview .head .t { flex: 1; min-width: 0; }
+.spreview .name { font: 300 22px/28px var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* = "Beaches" */
+.spreview .sub { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }                            /* = "Updated …" */
+.spanel { flex: 1; min-height: 0; display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 20px;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }                                       /* = the report's cards */
+.spgauge { position: relative; flex: none; width: 116.8px; height: 102.1px; }   /* the report's horseshoe at 0.42 size */
+.spgauge canvas { position: absolute; left: -16px; top: -16px; }
+.spgauge .w { position: absolute; left: 0; right: 0; top: 52.4px; display: flex; justify-content: center; color: var(--app-text); }
+.spgauge .w.nodata { color: var(--app-dim); }
+.spgauge .w svg { display: block; overflow: visible; }
+.spmsg { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.spmsg .big { font: 400 16px/21px var(--text); }                                  /* = a beach name in the list */
+.spmsg .small { font: 400 12px/16px var(--text); color: var(--app-dim); }          /* = a distance in the list */
+.spmsg .adv { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.spmsg .adv i { width: 6px; height: 6px; border-radius: 50%; background: var(--app-dim); flex: none; }
+.spmore { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -2px auto -4px; padding: 0 10px;
+  color: var(--app-dim); font: 400 12px/16px var(--text); }
+/* the gauge on its way from the preview to the report */
+#flyer { position: fixed; z-index: 720; pointer-events: none; display: none; }
+.btn { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); color: var(--app-text); flex: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .pin, .peek, .beachrow { transition: none; }
   .pin.on::before, .pin.on::after { animation: none; opacity: .6; }
@@ -257,8 +308,8 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
 <div class="top-frost" aria-hidden="true"></div>
 
 <header class="menubar">
-  <a class="pill" href="beach-map.html" aria-current="page">Map</a>
-  <a class="logo" href="index.html" aria-label="Current, back to your beach report">
+  <a class="pill" href="card-vs-sheet.html" aria-current="page">Map</a>
+  <a class="logo" href="report-page.html" aria-label="Current, back to your beach report">
     <svg id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true"></svg>
   </a>
   <a class="pill" href="#">About</a>
@@ -274,11 +325,11 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
 <div class="peek frost" id="peek" role="dialog" aria-live="polite">
   <div class="head">
     <div class="t"><div class="name" id="pName"></div><div class="sub" id="pSub"></div></div>
-    <a class="go" id="pGo" href="index.html" aria-label="Open full report">
+    <a class="go" id="pGo" href="report-page.html" aria-label="Open full report">
       <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 12L12 2M4.5 2H12v7.5"/></svg>
     </a>
   </div>
-  <div class="inner">
+  <div class="bpanel" id="bpanel">
     <div class="gauge" id="pGauge" role="img"><canvas id="pCanvas" width="99" height="90"></canvas></div>
     <div class="side"><span class="spill" id="pStatus"></span><div class="reason" id="pReason"></div></div>
   </div>
@@ -286,12 +337,42 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
 
 <section class="tray" id="tray" aria-labelledby="tTitle">
   <button class="grabber" id="grab" type="button" aria-label="Show more beaches" aria-expanded="false"></button>
-  <div>
+  <div class="thead">
     <h1 id="tTitle">Beaches</h1>
     <div class="updated" id="tUpdated"></div>
   </div>
   <div class="list" id="list" role="list"></div>
+  <!-- TEST, Sheet version: tapping a beach fills this sheet with the full report (index.html?embed), same size as the list.
+       Pull the sheet up and the report scrolls all the way down. For now every beach shows the Dockweiler report. -->
+  <div class="rwrap" id="rwrap">
+    <iframe id="rframe" src="report-page.html?embed" title="Beach report" tabindex="-1"></iframe>
+    <div class="catch" id="catch" aria-hidden="true"></div>
+    <div class="spreview" id="spreview">
+      <div class="head">
+        <div class="t"><div class="name" id="spName"></div><div class="sub" id="spSub"></div></div>
+        <button class="btn" type="button" id="spClose" aria-label="Close, back to the list of beaches"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+      </div>
+      <div class="spanel">
+        <div class="spgauge" id="spGauge" role="img"><canvas id="spCanvas"></canvas><div class="w" id="spWord"></div></div>
+        <div class="spmsg">
+          <div class="big" id="spReason"></div>
+          <div class="small" id="spAdvice"></div>
+          <div class="small adv"><i></i>No active advisories</div>
+        </div>
+      </div>
+      <button class="spmore" type="button" id="spMore"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10.5V1.5M2.5 5L6 1.5L9.5 5"/></svg>Full report</button>
+    </div>
+    <button class="btn rclose" type="button" id="sClose" aria-label="Close, back to the list of beaches"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>
+  </div>
 </section>
+
+<canvas id="flyer" aria-hidden="true"></canvas>
+
+<!-- TEST toggle: switch between the two versions -->
+<div class="compare frost" role="group" aria-label="Compare versions">
+  <span class="k">Test</span>
+  <button type="button" data-mode="card">Card</button><button type="button" data-mode="sheet">Sheet</button>
+</div>
 
 <script>
 (() => {
@@ -404,7 +485,10 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
 
   const tray = $('tray');
   // show-all button sits 16px above the Beaches card, whatever its height
-  const placeTools = () => { document.querySelector('.tools').style.bottom = tray.offsetHeight + 16 + 'px'; };
+  const placeTools = () => {
+    document.querySelector('.tools').style.bottom = tray.offsetHeight + 16 + 'px';
+    document.querySelector('.compare').style.bottom = tray.offsetHeight + 23 + 'px';   // lined up with the show-all button's middle
+  };
 
   // ---------- the card can be pulled up, like the sheet in Apple Maps ----------
   // Two sizes: SHORT (3 beaches, how it opens) and TALL (fills the screen up to just under the top buttons).
@@ -436,6 +520,8 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
     grab.setAttribute('aria-expanded', up);
     grab.setAttribute('aria-label', up ? 'Show fewer beaches' : 'Show more beaches');
     setH(up ? tallH() : SHORT);
+    // the report goes back to its top when the sheet comes down, so the short sheet shows the status
+    if (!up && tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
     // tall: start from the first beach, so no row is cut off
     if (up) list.scrollTop = 0;
     // keep the show-all button riding on the card while it glides
@@ -501,11 +587,17 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
   const STOPS = [[0, RED], [.12, RED], [.40, YEL], [.58, YEL], [.82, GRN], [1, GRN]];
   const rgb = c => `rgb(${c})`;
   const ang = p => (A0 + SPAN * p) * Math.PI / 180;
-  const cv = $('pCanvas'), ctx = cv.getContext('2d'), dpr = devicePixelRatio || 1;
-  cv.width = 99 * dpr; cv.height = 90 * dpr;
-  const K = .24, CX = 16 + 139 * K, CY = 16 + 139 * K, R = 130 * K, SW = 4.3;
-  function drawGauge(f, s) {
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, 99, 90);
+  const dpr = devicePixelRatio || 1;
+  // k = size relative to the report's hero gauge (1 = hero size). The canvas hugs the arc, plus 16px for the dot's shadow.
+  // res = canvas pixels per CSS pixel (higher when the canvas is shown scaled up, so it stays sharp).
+  function drawGaugeOn(cv, k, f, s, res) {
+    const pad = 16, W = 278 * k + pad * 2, H = 243 * k + pad * 2;
+    const bw = Math.round(W * res), bh = Math.round(H * res);
+    if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(res, 0, 0, res, 0, 0); ctx.clearRect(0, 0, W, H);
+    const CX = pad + 139 * k, CY = pad + 139 * k, R = 130 * k, SW = Math.max(18 * k, 4.3);
     const arc = (p0, p1, style, alpha) => {
       if (p1 - p0 < .001) return;
       ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = SW; ctx.lineCap = 'round'; ctx.strokeStyle = style;
@@ -521,9 +613,43 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
     arc(0, 1, paint, .14);                 // the faint full track
     arc(0, f, paint, 1);                   // the filled part, up to the dot
     const x = CX + R * Math.cos(ang(f)), y = CY + R * Math.sin(ang(f));
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 1;
-    ctx.fillStyle = '#f5f5f7'; ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 2 + 5 * k; ctx.shadowOffsetY = 1 + k;
+    ctx.fillStyle = '#f5f5f7'; ctx.beginPath(); ctx.arc(x, y, Math.max(13 * k, 3.5), 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
+  // the map card's small gauge, or the bigger one in the sheet's preview
+  const drawGauge = (f, s) => mode === 'sheet' ? drawGaugeOn($('spCanvas'), .42, f, s, dpr) : drawGaugeOn($('pCanvas'), .24, f, s, dpr);
+
+  // the status word inside the sheet's gauge: the report's round-dot letters (5 × 7), drawn smaller
+  const GLYPHS = {
+    A: ['.###.','#...#','#...#','#####','#...#','#...#','#...#'],
+    C: ['.###.','#...#','#....','#....','#....','#...#','.###.'],
+    D: ['####.','#...#','#...#','#...#','#...#','#...#','####.'],
+    G: ['.###.','#...#','#....','#.###','#...#','#...#','.###.'],
+    I: ['###','.#.','.#.','.#.','.#.','.#.','###'],
+    N: ['#...#','##..#','#.#.#','#..##','#...#','#...#','#...#'],
+    O: ['.###.','#...#','#...#','#...#','#...#','#...#','.###.'],
+    P: ['####.','#...#','#...#','####.','#....','#....','#....'],
+    R: ['####.','#...#','#...#','####.','#.#..','#..#.','#...#'],
+    T: ['#####','..#..','..#..','..#..','..#..','..#..','..#..'],
+    U: ['#...#','#...#','#...#','#...#','#...#','#...#','.###.'],
+    ' ': ['...','...','...','...','...','...','...'],
+  };
+  function matrix(text, pitch) {
+    const r = pitch * .39, chars = [...text.toUpperCase()];   // same dot-to-gap ratio as the report (2.0 / 5.1)
+    let c0 = 0, dots = '';
+    chars.forEach((ch, i) => {
+      const g = GLYPHS[ch] || GLYPHS[' '], x0 = c0;
+      g.forEach((row, y) => [...row].forEach((c, x) => {
+        if (c === '#') dots += `<circle cx="${(r + (x0 + x) * pitch).toFixed(2)}" cy="${(r + y * pitch).toFixed(2)}" r="${r.toFixed(2)}"/>`;
+      }));
+      c0 += g[0].length + (i < chars.length - 1 ? 1 : 0);
+    });
+    const w = (c0 - 1) * pitch + r * 2, h = 6 * pitch + r * 2;
+    return `<svg width="${w.toFixed(1)}" height="${h.toFixed(1)}" viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" fill="currentColor" aria-hidden="true">${dots}</svg>`;
+  }
+  // what to do, by status. PLACEHOLDER wording (only the caution line comes from the report)
+  const ADVICE = { good: 'Good for swimming today.', caution: 'Wait 24–48 hours before swimming.',
+    poor: 'Avoid swimming today.', nodata: 'Check the county site before swimming.' };
   // fills from the red end to the beach's level each time a card opens, like the report's gauge:
   // ease-out, longer for a fuller gauge (380–900 ms). With Reduce Motion on, it appears already filled.
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -539,8 +665,14 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
     })(performance.now());
   }
 
-  // ---------- selecting a beach: grow its marker, pan it into view, open the peek card ----------
+  // ---------- selecting a beach: grow its marker, pan it into view, show the beach ----------
+  // TEST: two versions, switched with the Card / Sheet toggle (remembered in the link as ?mode=card or ?mode=sheet)
+  //   card:  the floating card sits in one spot under the top buttons; it closes when its dot leaves the visible map
+  //   sheet: the Beaches sheet turns into the beach; X goes back to the list
   const peek = $('peek');
+  let mode = new URLSearchParams(location.search).get('mode') === 'sheet' ? 'sheet' : 'card';
+  let panning = false;                       // true while the map glides to a tapped beach (the dot may be off-screen meanwhile)
+
   function select(i, pan) {
     if (selected !== null) {
       BEACHES[selected].marker.getElement()?.querySelector('.pin').classList.remove('on');
@@ -555,51 +687,145 @@ body.sheet-up .tools, body.sheet-up .peek.show { opacity: 0; pointer-events: non
     if (!tray.classList.contains('up'))        // (while the card is closing, snapTo scrolls once it has landed)
       $('list').scrollTo({ top: rows[i].offsetTop, behavior: 'smooth' }); // selected beach becomes the top row
 
+    // fill in the beach: the map card (Card version)
     $('pName').textContent = b.name;
-    $('pSub').textContent = b.stale || '';            // normal cards: nothing under the name
+    $('pSub').textContent = b.stale || '';   // normal beaches: nothing under the name
     $('pSub').hidden = !b.stale;
     $('pStatus').innerHTML = pill(b.s);
     $('pReason').textContent = b.reason;
     $('pGauge').setAttribute('aria-label', `Water quality gauge: ${WORD[b.s]}`);
+
+    if (mode === 'sheet') {
+      // the sheet keeps its size; its content becomes the beach's preview
+      if (!tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo(0, 0);
+      $('spName').textContent = b.name;
+      $('spSub').textContent = b.stale || (b.mine ? 'Your beacon' : miles(home.at, b.at).toFixed(1) + ' mi');  // same as its list row
+      $('spWord').innerHTML = matrix(WORD[b.s], 1.8);
+      $('spWord').classList.toggle('nodata', b.s === 'nodata');
+      $('spGauge').setAttribute('aria-label', `Water quality: ${WORD[b.s]}`);
+      $('spReason').textContent = b.reason;
+      $('spAdvice').textContent = ADVICE[b.s];
+      tray.classList.add('placing');
+      if (up) snapTo(false);
+      morph.start();
+    } else {
+      peek.classList.add('show');
+    }
     fillGauge(b);
 
     if (pan) {
-      // put the marker right of center, so the card has room on its left (as in the reference)
+      // card: put the dot between the parked card and the sheet. sheet: centre it in the map above the sheet
       const size = map.getSize();
-      const want = L.point(Math.max(size.x * .68, peek.offsetWidth + 44), size.y * .40);
+      const trayTop = innerHeight - (mode === 'sheet' ? SHORT : tray.offsetHeight);
+      const top = mode === 'sheet' ? 68 : 68 + peek.offsetHeight;
+      const want = L.point(size.x * (mode === 'sheet' ? .5 : .62), (top + trayTop) / 2);
       const now = map.latLngToContainerPoint(b.at);
+      panning = true;
+      map.once('moveend', () => { panning = false; });
       map.panBy(now.subtract(want), { animate: true, duration: .45 });
-      map.once('moveend', placePeek);
     }
-    placePeek();
-    peek.classList.add('show');
   }
-  function hidePeek() {
-    peek.classList.remove('show');
+  function deselect() {
     if (selected !== null) {
       BEACHES[selected].marker.getElement()?.querySelector('.pin').classList.remove('on');
       rows[selected].classList.remove('on');
       selected = null;
     }
   }
-  // keep the card attached to its marker while the map moves
-  function placePeek() {
-    if (selected === null) return;
-    const p = map.latLngToContainerPoint(BEACHES[selected].at);
-    const w = peek.offsetWidth, h = peek.offsetHeight, W = innerWidth;
-    const topMin = 124, topMax = tray.getBoundingClientRect().top - h - 10;
-    let x = p.x - w - 22, origin = '100%';             // left of the marker
-    if (x < 10) { x = p.x + 26; origin = '0%'; }       // not enough room: right of it
-    x = Math.max(10, Math.min(x, W - w - 10));
-    const y = Math.max(topMin, Math.min(p.y - 24, topMax));
-    peek.style.left = x + 'px'; peek.style.top = y + 'px';
-    peek.style.setProperty('--ox', origin);
+  function hidePeek() { peek.classList.remove('show'); deselect(); }
+  function closePlace() {
+    if (!tray.classList.contains('placing')) return;
+    deselect();
+    snapTo(false);                             // back to the short list
+    tray.classList.remove('placing');
   }
-  map.on('move zoom', placePeek);
-  map.on('click', hidePeek);
+  const closeBeach = () => (mode === 'sheet' ? closePlace() : hidePeek());
+  $('sClose').onclick = closePlace;
+  $('spClose').onclick = closePlace;
+  // tapping the preview (or its "Full report" line) opens the report; dragging it works too
+  $('spreview').addEventListener('click', e => { if (!e.target.closest('#spClose') && !dragged && !up) snapTo(true); });
+  $('spreview').style.height = SHORT + 'px';
+
+  // ---------- the morph: pulling the sheet up turns the preview into the full report ----------
+  // Follows the sheet's height every frame, so it tracks the finger and the glide alike. p = 0 at list height, 1 at full.
+  //   the preview fades out early; the report fades in after it;
+  //   the gauge leaves the preview and flies (growing) to where the report's big gauge sits, then hands over to it.
+  // With Reduce Motion on, no flying: the two just crossfade.
+  const morph = (() => {
+    const flyer = $('flyer'), frame = $('rframe'), prev = $('spreview'), xBtn = $('sClose');
+    const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const clamp = x => Math.min(1, Math.max(0, x));
+    let raf = 0;
+    const heroOf = () => { try { return frame.contentDocument.getElementById('hero'); } catch { return null; } };
+    const heroCv = () => { try { return frame.contentDocument.getElementById('cv'); } catch { return null; } };
+    function step() {
+      if (!tray.classList.contains('placing') || selected === null) { stop(); return; }
+      const lo = SHORT, hi = tallH();
+      const p = clamp((tray.offsetHeight - lo) / (hi - lo));
+      const b = BEACHES[selected];
+      prev.style.opacity = 1 - clamp(p / .35);
+      prev.style.pointerEvents = p > .2 ? 'none' : '';
+      frame.style.opacity = clamp((p - .2) / .7);
+      xBtn.style.opacity = clamp((p - .3) / .4);
+      xBtn.style.pointerEvents = p > .5 ? '' : 'none';
+      const hero = heroOf(), hcv = heroCv();
+      const fly = !still.matches && hero && p > .001 && p < .999;
+      $('spGauge').style.visibility = fly || p >= .999 ? 'hidden' : '';
+      if (hcv) hcv.style.visibility = fly || p < .999 && !still.matches ? 'hidden' : '';
+      if (fly) {
+        // start: the preview's gauge box. end: the report's gauge box (the hero is 328 wide; the arc's box starts at 25, 20)
+        const a = $('spGauge').getBoundingClientRect();
+        const fr = frame.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+        const hs = hr.width / 328;
+        const ex = fr.left + hr.left + 25 * hs, ey = fr.top + hr.top + 20 * hs, ek = hs;
+        const sk = a.width / 278;
+        const e = ease(clamp(p / .85));
+        const k = sk + (ek - sk) * e, x = a.left + (ex - a.left) * e, y = a.top + (ey - a.top) * e;
+        // the report shows Dockweiler for every beach for now, so the dot slides to its level too
+        const f = b.g + (.55 - b.g) * e, st = e < .5 ? b.s : 'caution';
+        drawGaugeOn(flyer, k, f, st, dpr);
+        flyer.style.left = (x - 16) + 'px'; flyer.style.top = (y - 16) + 'px';
+        flyer.style.display = 'block';
+      } else flyer.style.display = 'none';
+      raf = requestAnimationFrame(step);
+    }
+    function stop() {
+      cancelAnimationFrame(raf); raf = 0;
+      flyer.style.display = 'none'; prev.style.opacity = ''; frame.style.opacity = '';
+      $('spGauge').style.visibility = '';
+      const hcv = heroCv(); if (hcv) hcv.style.visibility = '';
+    }
+    return { start() { if (!raf) raf = requestAnimationFrame(step); }, stop };
+  })();
+  // short sheet: tapping the report opens it to full height (dragging works too)
+  $('catch').addEventListener('click', () => { if (!dragged && !up) snapTo(true); });
+
+  // card version: close the card once its dot has left the visible map (off the screen, or under the sheet)
+  map.on('move zoom', () => {
+    if (mode !== 'card' || selected === null || panning) return;
+    const p = map.latLngToContainerPoint(BEACHES[selected].at);
+    const trayTop = tray.getBoundingClientRect().top;
+    if (p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > trayTop) hidePeek();
+  });
+  map.on('click', closeBeach);
 
   // ---------- tools ----------
-  $('fit').onclick = () => { hidePeek(); fitAll(true); };
+  $('fit').onclick = () => { closeBeach(); fitAll(true); };
+
+  // ---------- TEST toggle ----------
+  const modeBtns = [...document.querySelectorAll('.compare button')];
+  function setMode(m) {
+    const was = selected;
+    hidePeek(); tray.classList.remove('placing', 'up'); up = false; setH(SHORT);
+    mode = m;
+    document.body.classList.toggle('mode-card', m === 'card');
+    modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+    history.replaceState(null, '', '?mode=' + m);
+    if (was !== null) select(was, true);       // show the same beach in the other version
+  }
+  modeBtns.forEach(b => b.onclick = () => setMode(b.dataset.mode));
+  document.body.classList.toggle('mode-card', mode === 'card');
+  modeBtns.forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
 
   // ---------- no page zoom (same as the report) ----------
   // iOS Safari ignores user-scalable=no, so stop its pinch gesture directly. The map's own pinch zoom still works.
