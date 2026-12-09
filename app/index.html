@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a1a26">
+<!-- home-screen app only (Dec 9): Safari ignores these lines; iOS reads them when the site is added to the home screen
+     and opened from there. The map runs behind the clock and battery like in Safari, the name under the icon is
+     "Current" and the icon is the drop logo (apple-touch-icon.png, made from the same 14 dots). -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Current">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Current · Beaches</title>
 <!-- open the connection to the satellite tile server early, so the first tiles arrive sooner -->
 <link rel="preconnect" href="https://server.arcgisonline.com">
@@ -129,6 +137,10 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
 .tools .round svg { display: block; width: 24px; height: 24px; }
 .tools .round[aria-pressed="true"] { background: rgba(245,245,247,.92); color: #000; }
 .tools .gap { flex: 1; }
+/* home-screen app only (Dec 9): with no Safari toolbar the card sits above the home bar (safe-area-inset-bottom), but
+   the script places this button from the card's height alone, so it ended up low and partly behind the card.
+   Lift it by the same amount. In Safari this rule never applies. */
+@media (display-mode: standalone) { .tools { margin-bottom: env(safe-area-inset-bottom, 0px); } }
 
 /* ---------- beach markers: a frosted circle with a glowing status light inside ---------- */
 .pin-wrap { background: none; border: 0; }
