@@ -542,6 +542,9 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   };
   // after X on a beach, the short list keeps that beach as its top row (Dec 8) instead of going back to Malibu.
   let lastRow = null;   // the beach just closed; used once, when the card lands short
+  // where the short list was when a drag started: a pull-up that doesn't finish puts it back there (Dec 8),
+  // instead of back at the top. A pull-up that does finish starts the list over at the top (0).
+  let restTop = 0;
   function snapTo(goUp) {
     up = goUp;
     tray.classList.add('snap');
@@ -557,7 +560,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       lastRow = null;
       document.querySelector('.lpad')?.remove();   // the card is short now; the list no longer needs the extra space
       shortListH = list.clientHeight;
-      list.scrollTo({ top: r === null ? 0 : rows[r].offsetTop, behavior: 'smooth' });
+      list.scrollTo({ top: r === null ? restTop : rows[r].offsetTop, behavior: 'smooth' });
     }, 520);
     grab.setAttribute('aria-expanded', up);
     markMap();
@@ -567,10 +570,17 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     if (!up && tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
     // tall: start from the first beach, so no row is cut off. It glides there while the card grows; an instant
     // jump swapped the rows on screen when the list had been left part way down (Dec 8)
-    if (up) list.scrollTo({ top: 0, behavior: 'smooth' });
+    if (up) { list.scrollTo({ top: 0, behavior: 'smooth' }); restTop = 0; }
+    // a pull-up that didn't finish: as the card shrinks back, the rows slide back to where they were
+    // (growing the card had slid the earlier beaches in from the top)
+    const back = !up && selected === null && lastRow === null && restTop > 0 ? restTop : null;
     // keep the show-all button riding on the card while it glides
     const end = performance.now() + 550;
-    (function follow() { placeTools(); if (performance.now() < end) requestAnimationFrame(follow); })();
+    (function follow() {
+      placeTools();
+      if (back !== null) list.scrollTop = back;   // as far as the card's height allows this frame
+      if (performance.now() < end) requestAnimationFrame(follow);
+    })();
   }
   setH(SHORT);
   const refit = () => { if (!drag) setH(up ? tallH() : SHORT); };
@@ -585,6 +595,8 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   function dragStart(y, ts, onHead, atTop) {
     // catch the card mid-glide: freeze it where it is right now
     const h = tray.offsetHeight;
+    // the short list's place right now (only when the card is resting short, not caught part way through a glide)
+    if (!up && !tray.classList.contains('placing') && Math.abs(h - SHORT) < 2) restTop = list.scrollTop;
     tray.classList.remove('snap'); tray.style.height = h + 'px';
     drag = { y0: y, h0: h, mode: null, onHead, atTop, last: [[y, ts]] };
     dragged = false;
@@ -795,6 +807,9 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   function closePlace() {
     if (!tray.classList.contains('placing')) return;
     lastRow = selected;
+    // short card: the list is still hidden behind the preview, so put it at this beach right away (a glide started
+    // while it was hidden doesn't always finish)
+    if (!up && selected !== null) list.scrollTop = rows[selected].offsetTop;
     if (up && selected !== null) {
       // closing a full report: the card is still tall. Put the list where it will be once the card is short (this beach
       // as the top row, or the last three beaches) before it shows, so only the card moves and the rows stay put.
@@ -930,7 +945,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   const showAll = () => {
     closeAbout();
     if (tray.classList.contains('placing')) closePlace(); else if (up) snapTo(false);
-    lastRow = null;   // "show everything": the list goes back to the top
+    lastRow = null; restTop = 0;   // "show everything": the list goes back to the top
     if (!up) list.scrollTo({ top: 0, behavior: 'smooth' });   // (a card that is closing gets there when it lands)
     fitAll(true, SHORT);
   };
