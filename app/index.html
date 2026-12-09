@@ -210,6 +210,10 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
 }
 .list::-webkit-scrollbar { display: none; }
 .tray.up .list { overflow-y: auto; }
+/* empty space added under the last beach only while a full report closes (see closePlace), so the list can already
+   sit where it will land while the card is still tall */
+.lpad { flex: none; }
+.beachrow:has(+ .lpad)::after { display: none; }
 /* rows reuse the report's Nearby beaches row; the highlight runs the full width of the card, square-edged */
 .beachrow {
   position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 18px; text-align: left;
@@ -517,6 +521,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   // While the card is short, any drag on it resizes it. Once it is tall, the list scrolls instead; dragging down
   // when the list is already at its top (or dragging the line/title) brings the card back down.
   const SHORT = tray.offsetHeight;             // measured with the list at exactly 3 rows
+  let shortListH = list.offsetHeight;          // the list's height in the short card; re-measured each time it lands short
   list.style.height = '';                      // from now on the list fills whatever height the card has
   // full height: from the card's bottom edge up to 12px below the Map / About row. Measured from where both really
   // are on screen, not from innerHeight, because Safari sometimes reports a taller window partway through a
@@ -535,6 +540,8 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     const onReport = up && tray.classList.contains('placing');
     if (onReport) $('mapPill').removeAttribute('aria-current'); else $('mapPill').setAttribute('aria-current', 'page');
   };
+  // after X on a beach, the short list keeps that beach as its top row (Dec 8) instead of going back to Malibu.
+  let lastRow = null;   // the beach just closed; used once, when the card lands short
   function snapTo(goUp) {
     up = goUp;
     tray.classList.add('snap');
@@ -546,7 +553,11 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       if (up) return;
       tray.classList.remove('up');
       // once the card is short again, glide the selected beach to the top row (it can't get there while tall)
-      list.scrollTo({ top: selected === null ? 0 : rows[selected].offsetTop, behavior: 'smooth' });
+      const r = selected !== null ? selected : lastRow;
+      lastRow = null;
+      document.querySelector('.lpad')?.remove();   // the card is short now; the list no longer needs the extra space
+      shortListH = list.clientHeight;
+      list.scrollTo({ top: r === null ? 0 : rows[r].offsetTop, behavior: 'smooth' });
     }, 520);
     grab.setAttribute('aria-expanded', up);
     markMap();
@@ -554,8 +565,9 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     setH(up ? tallH() : SHORT);
     // the report goes back to its top when the sheet comes down, so the short sheet shows the status
     if (!up && tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
-    // tall: start from the first beach, so no row is cut off
-    if (up) list.scrollTop = 0;
+    // tall: start from the first beach, so no row is cut off. It glides there while the card grows; an instant
+    // jump swapped the rows on screen when the list had been left part way down (Dec 8)
+    if (up) list.scrollTo({ top: 0, behavior: 'smooth' });
     // keep the show-all button riding on the card while it glides
     const end = performance.now() + 550;
     (function follow() { placeTools(); if (performance.now() < end) requestAnimationFrame(follow); })();
@@ -782,12 +794,34 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   }
   function closePlace() {
     if (!tray.classList.contains('placing')) return;
+    lastRow = selected;
+    if (up && selected !== null) {
+      // closing a full report: the card is still tall. Put the list where it will be once the card is short (this beach
+      // as the top row, or the last three beaches) before it shows, so only the card moves and the rows stay put.
+      // While tall the whole list fits, so it can't scroll that far: add empty space under the last beach for now.
+      document.querySelector('.lpad')?.remove();
+      const last = rows[rows.length - 1], contentH = last.offsetTop + last.offsetHeight + 16;   // all ten rows + the 16px after
+      const target = Math.min(rows[selected].offsetTop, contentH - shortListH);
+      const pad = document.createElement('div');
+      pad.className = 'lpad'; pad.setAttribute('aria-hidden', 'true');
+      pad.style.height = Math.max(0, target + list.clientHeight - contentH) + 'px';
+      list.append(pad);
+      list.scrollTop = target;
+    }
     deselect();
     snapTo(false);                             // back to the short list
     tray.classList.remove('placing');
     markMap();
   }
   $('sClose').onclick = closePlace;
+
+  // a beach tapped under "Nearby beaches" in the full report: the sheet drops to that beach's preview card
+  // and the map flies to its dot (select does both, and loads that beach's report behind the preview)
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !e.data || !e.data.nearby) return;
+    const i = BEACHES.findIndex(b => b.id === e.data.nearby);
+    if (i >= 0) select(i, true);
+  });
 
   // Share: the phone's own share sheet (Messages, AirDrop, Copy…) with the beach's name, today's status and a link
   // that opens its report. Browsers without a share sheet copy the link instead.
@@ -896,6 +930,8 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   const showAll = () => {
     closeAbout();
     if (tray.classList.contains('placing')) closePlace(); else if (up) snapTo(false);
+    lastRow = null;   // "show everything": the list goes back to the top
+    if (!up) list.scrollTo({ top: 0, behavior: 'smooth' });   // (a card that is closing gets there when it lands)
     fitAll(true, SHORT);
   };
   // ---------- About: the card slides up over the map; X (or Map, or the logo) slides it back down ----------
