@@ -545,9 +545,25 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   // where the short list was when a drag started: a pull-up that doesn't finish puts it back there (Dec 8),
   // instead of back at the top. A pull-up that does finish starts the list over at the top (0).
   let restTop = 0;
+  // all ten rows + the 16px after the last one
+  const contentH = () => { const last = rows[rows.length - 1]; return last.offsetTop + last.offsetHeight + 16; };
+  // where the list should be for the card's height right now: at restTop, or as close as a taller card allows
+  // (growing the card slides the earlier beaches in from the top)
+  const slideTop = () => Math.max(0, Math.min(restTop, contentH() - list.clientHeight));
+  // empty space under the last beach, so the browser never has to pull the list back on its own while the card's
+  // height changes (Safari did that a frame late, which made the rows shake). The script sets the list's place itself.
+  function padList(px) {
+    document.querySelector('.lpad')?.remove();
+    const pad = document.createElement('div');
+    pad.className = 'lpad'; pad.setAttribute('aria-hidden', 'true'); pad.style.height = px + 'px';
+    list.append(pad);
+  }
   function snapTo(goUp) {
     up = goUp;
     tray.classList.add('snap');
+    // a pull-up that didn't finish: as the card shrinks back, the rows slide back to where they were
+    // (growing the card had slid the earlier beaches in from the top). The glide below moves them, frame by frame.
+    const back = !up && selected === null && lastRow === null && restTop > 0;
     // the list can scroll while the card is tall. When closing, keep scrolling on until the card has landed,
     // so the selected beach can glide to the top row
     clearTimeout(snapTo.t);
@@ -555,6 +571,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     else snapTo.t = setTimeout(() => {
       if (up) return;
       tray.classList.remove('up');
+      if (back) return;                            // the glide below puts the list back and tidies up
       // once the card is short again, glide the selected beach to the top row (it can't get there while tall)
       const r = selected !== null ? selected : lastRow;
       lastRow = null;
@@ -570,16 +587,28 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     if (!up && tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
     // tall: start from the first beach, so no row is cut off. It glides there while the card grows; an instant
     // jump swapped the rows on screen when the list had been left part way down (Dec 8)
-    if (up) { list.scrollTo({ top: 0, behavior: 'smooth' }); restTop = 0; }
-    // a pull-up that didn't finish: as the card shrinks back, the rows slide back to where they were
-    // (growing the card had slid the earlier beaches in from the top)
-    const back = !up && selected === null && lastRow === null && restTop > 0 ? restTop : null;
-    // keep the show-all button riding on the card while it glides
-    const end = performance.now() + 550;
+    if (up) {
+      list.scrollTo({ top: 0, behavior: 'smooth' }); restTop = 0;
+      snapTo.t = setTimeout(() => { if (up) document.querySelector('.lpad')?.remove(); }, 520);
+    }
+    // keep the show-all button riding on the card while it glides. When putting the list back, keep going until the
+    // card has really landed (the glide can run a little long), then set the list exactly and remove the extra space.
+    const t0 = performance.now();
     (function follow() {
       placeTools();
-      if (back !== null) list.scrollTop = back;   // as far as the card's height allows this frame
-      if (performance.now() < end) requestAnimationFrame(follow);
+      const now = performance.now();
+      if (back) {
+        if (up) return;                            // pulled up again part way: that takes over
+        list.scrollTop = slideTop();               // as far as the card's height allows this frame
+        const landed = !drag && Math.abs(tray.offsetHeight - SHORT) < 1;   // (a finger on the card again: wait for it)
+        if ((landed && now - t0 > 100) || (!drag && now - t0 > 1500)) {
+          list.scrollTop = restTop;
+          document.querySelector('.lpad')?.remove();
+          shortListH = list.clientHeight;
+          return;
+        }
+        requestAnimationFrame(follow);
+      } else if (now - t0 < 550) requestAnimationFrame(follow);
     })();
   }
   setH(SHORT);
@@ -596,9 +625,13 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     // catch the card mid-glide: freeze it where it is right now
     const h = tray.offsetHeight;
     // the short list's place right now (only when the card is resting short, not caught part way through a glide)
-    if (!up && !tray.classList.contains('placing') && Math.abs(h - SHORT) < 2) restTop = list.scrollTop;
+    if (!up && !tray.classList.contains('placing') && Math.abs(h - SHORT) < 2) {
+      restTop = list.scrollTop;
+      if (restTop > 0) padList(tallH());
+    }
+    const slide = !up && !tray.classList.contains('placing') && Math.abs(h - SHORT) < 2 && restTop > 0;
     tray.classList.remove('snap'); tray.style.height = h + 'px';
-    drag = { y0: y, h0: h, mode: null, onHead, atTop, last: [[y, ts]] };
+    drag = { y0: y, h0: h, mode: null, onHead, atTop, last: [[y, ts]], slide };
     dragged = false;
   }
   function dragMove(y, ts, e) {
@@ -616,6 +649,8 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     if (h > hi) h = hi + (h - hi) * .25;          // past either size it stretches only a little (rubber band)
     if (h < lo) h = lo - (lo - h) * .25;
     setH(h);
+    // the short list was part way down: move it in the same step as the card, not a frame later
+    if (drag.slide && !up) list.scrollTop = slideTop();
     drag.last.push([y, ts]); if (drag.last.length > 4) drag.last.shift();
   }
   function dragEnd() {
@@ -631,6 +666,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     } else if (drag.mode === null && Math.abs(tray.offsetHeight - (up ? tallH() : SHORT)) > 1) {
       snapTo(up);                                  // a tap that caught the card mid-glide: let it finish the glide
     }
+    if (drag.slide && drag.mode !== 'sheet') document.querySelector('.lpad')?.remove();   // a tap, not a drag: no space needed
     drag = null;
   }
   const listAtTop = () => list.scrollTop <= 0;
@@ -815,12 +851,8 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       // as the top row, or the last three beaches) before it shows, so only the card moves and the rows stay put.
       // While tall the whole list fits, so it can't scroll that far: add empty space under the last beach for now.
       document.querySelector('.lpad')?.remove();
-      const last = rows[rows.length - 1], contentH = last.offsetTop + last.offsetHeight + 16;   // all ten rows + the 16px after
-      const target = Math.min(rows[selected].offsetTop, contentH - shortListH);
-      const pad = document.createElement('div');
-      pad.className = 'lpad'; pad.setAttribute('aria-hidden', 'true');
-      pad.style.height = Math.max(0, target + list.clientHeight - contentH) + 'px';
-      list.append(pad);
+      const target = Math.min(rows[selected].offsetTop, contentH() - shortListH);
+      padList(Math.max(0, target + list.clientHeight - contentH()));
       list.scrollTop = target;
     }
     deselect();
