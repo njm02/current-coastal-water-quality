@@ -676,10 +676,18 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       // where would the card end up if it kept moving at the finger's speed? snap to the nearer size
       const [a, b] = [drag.last[0], drag.last[drag.last.length - 1]];
       const v = b[1] > a[1] ? (a[0] - b[0]) / (b[1] - a[1]) : 0;     // px per ms, positive = moving up
-      const aim = tray.offsetHeight + v * 200;
-      // the nearest of the three sizes (a quick flick carries it on to the next one)
-      if (aim > (SHORT + tallH()) / 2) snapTo(true);
-      else snapTo(false, aim < (MINI + SHORT) / 2);
+      // the three sizes, small to big. Like Apple Maps (Dec 9): a flick goes on to the next size in its direction, but
+      // only one step from where the drag started; skipping the middle size takes a very fast flick. A slow release
+      // lands on the nearest size, wherever the finger took the card.
+      const sizes = [MINI, SHORT, tallH()], h = tray.offsetHeight;
+      const near = y => sizes.reduce((best, d, i) => Math.abs(y - d) < Math.abs(y - sizes[best]) ? i : best, 0);
+      const FLICK = .5, SKIP = 2.5;                 // px per ms
+      let to = near(h);
+      if (v > FLICK) to = Math.max(to, sizes.findIndex(d => d > h + 2) < 0 ? 2 : sizes.findIndex(d => d > h + 2));
+      else if (v < -FLICK) { const below = sizes.map((d, i) => d < h - 2 ? i : -1).filter(i => i >= 0); to = Math.min(to, below.length ? below[below.length - 1] : 0); }
+      const from = near(drag.h0);
+      if (Math.abs(v) > FLICK && Math.abs(v) < SKIP && Math.abs(to - from) > 1) to = from + Math.sign(to - from);
+      snapTo(to === 2, to === 0);
     } else if (drag.mode === 'sheet') {
       snapTo(up, mini);                            // tiny move: settle back where it was
     } else if (drag.mode === null && Math.abs(tray.offsetHeight - restH()) > 1) {
