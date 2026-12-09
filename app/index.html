@@ -137,10 +137,17 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
 .tools .round svg { display: block; width: 24px; height: 24px; }
 .tools .round[aria-pressed="true"] { background: rgba(245,245,247,.92); color: #000; }
 .tools .gap { flex: 1; }
-/* home-screen app only (Dec 9): with no Safari toolbar the card sits above the home bar (safe-area-inset-bottom), but
-   the script places this button from the card's height alone, so it ended up low and partly behind the card.
-   Lift it by the same amount. In Safari this rule never applies. */
-@media (display-mode: standalone) { .tools { margin-bottom: env(safe-area-inset-bottom, 0px); } }
+/* home-screen app only (Dec 9). These rules need the "webapp" class, which the script at the top of <body> adds only
+   when iOS says the page was opened from the home screen (navigator.standalone), so in Safari they never apply.
+   (The CSS check for this, display-mode: standalone, stays false on iOS without a web app manifest.)
+   - With no Safari toolbar the card sits above the home bar (safe-area-inset-bottom), but the script places this
+     button from the card's height alone, so it ended up low and partly behind the card: lift it by the same amount.
+   - iOS draws its own blur under the clock, about 25px further down than Safari's, over the top of the Map / About
+     row: move the row (and everything measured from it) down by 24px, just clear of it. */
+html.webapp .tools { margin-bottom: env(safe-area-inset-bottom, 0px); }
+html.webapp .menubar { top: calc(env(safe-area-inset-top, 0px) + 36px); }
+html.webapp .about { top: calc(env(safe-area-inset-top, 0px) + 92px); }
+html.webapp .toast { top: calc(env(safe-area-inset-top, 0px) + 94px); }
 
 /* ---------- beach markers: a frosted circle with a glowing status light inside ---------- */
 .pin-wrap { background: none; border: 0; }
@@ -356,6 +363,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
 </style>
 </head>
 <body>
+<script>if (navigator.standalone) document.documentElement.classList.add('webapp');   // opened from the home screen (see html.webapp in the CSS)</script>
 
 <div id="map" aria-label="Map of Santa Monica Bay beaches"></div>
 <div class="shade" aria-hidden="true"></div>
