@@ -172,7 +172,7 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
   position: fixed; z-index: 700; left: 10px; right: 10px;
   bottom: env(safe-area-inset-bottom, 0px); /* sits right on the line where Safari's bottom strip begins */
   max-width: 440px; margin: 0 auto;
-  border-radius: 32px; padding: 18px 18px 0; /* the list runs to the card's bottom edge; the card's outline clips it */
+  border-radius: 38px; padding: 25px 25px 0; /* 25px = the full report's side margin, so the text doesn't shift sideways as the card grows into it, and the titles clear the rounder corner (Dec 9). 38 = the X's centre (16px in + half of 44): the corner curve and the X share a centre (concentric, like Apple) so the gap around the X is even. The list runs to the card's bottom edge; the card's outline clips it */
   background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62));
   border: 1px solid var(--frost-stroke);
   backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
@@ -182,7 +182,7 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
      screen, like the sheet in Apple Maps */
 }
 /* after you let go, the card glides to the nearest size (short or tall). Apple-like ease: fast start, soft landing */
-.tray.snap { transition: height .5s cubic-bezier(.32, .72, 0, 1); }
+.tray.snap { transition: height .5s cubic-bezier(.32, .72, 0, 1), opacity .3s; }   /* (opacity: the fade behind About) */
 .tray h1 { font: 400 22px/28px var(--text); margin: 0; }   /* Regular, same as the preview names and the report title */
 /* one update time for the whole map: the prediction runs for every beach at once, so it is said here once,
    not on each card. A card only gets a line under its name when that beach is out of step (see b.stale). */
@@ -205,22 +205,32 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
 .list {
   position: relative; /* so each row's position is measured from the top of the list, for scrolling it to the top */
   flex: 1 1 auto; min-height: 0; overflow-y: hidden; overscroll-behavior: contain; /* fills the card; scrolls only when the card is pulled up */
-  display: flex; flex-direction: column; margin: 0 -18px; padding: 0 0 16px; /* edge to edge of the card; 16px after the last beach so its highlight clears the rounded corners */
+  display: flex; flex-direction: column; margin: 0 -25px; padding: 0 0 16px; /* edge to edge of the card; 16px after the last beach so its highlight clears the rounded corners */
   scrollbar-width: none; /* no scrollbar on the right */
 }
 .list::-webkit-scrollbar { display: none; }
 .tray.up .list { overflow-y: auto; }
-/* empty space added under the last beach only while a full report closes (see closePlace), so the list can already
-   sit where it will land while the card is still tall */
-.lpad { flex: none; }
-.beachrow:has(+ .lpad)::after { display: none; }
+/* shrinking below the short size toward minimized (Dec 8): everything under the title fades out, so nothing peeks
+   out under it. --open is 1 at the short size, 0 minimized (set by the script with the card's height) */
+.tray .list, .spreview .spanel, .spreview .spmore { opacity: var(--open, 1); }
+.tray.snap .list, .tray.snap .spreview .spanel, .tray.snap .spreview .spmore { transition: opacity .35s; }
+/* minimized, the title sits level with the X (centred in the pill); it rises by --lift px as the card shrinks */
+.tray .thead, .spreview .head .t { transform: translateY(calc((1 - var(--open, 1)) * var(--lift, 0) * -1px)); }
+.tray.snap .thead, .tray.snap .spreview .head .t { transition: transform .5s cubic-bezier(.32, .72, 0, 1); }
+.tray.mini .list, .tray.mini .spreview .spanel, .tray.mini .spreview .spmore { pointer-events: none; }
+.tray.mini .thead { cursor: pointer; }
+/* while the card is short, the list isn't scrolled: its rows are moved up by --shift px instead (Dec 8). Safari draws a
+   scroll change a frame after a height change, so scrolling the list while the card was resized made the rows shake;
+   a move like this is drawn in the same frame as the card. .glide eases it (same curve as the card). */
+.list > * { transform: translateY(calc(var(--shift, 0) * -1px)); }
+.list.glide > * { transition: transform .5s cubic-bezier(.32, .72, 0, 1), background .2s; }
 /* rows reuse the report's Nearby beaches row; the highlight runs the full width of the card, square-edged */
 .beachrow {
-  position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 18px; text-align: left;
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 25px; text-align: left;
   width: 100%; flex: none; transition: background .2s;
 }
 /* divider lines stay inset to the card's text edges */
-.beachrow::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 1px; background: var(--app-hairline); }
+.beachrow::after { content: ""; position: absolute; left: 25px; right: 25px; bottom: 0; height: 1px; background: var(--app-hairline); }
 .beachrow:last-child::after, .beachrow.on::after, .beachrow:has(+ .on)::after { display: none; }
 .beachrow.on { background: rgba(255,255,255,.10); }
 .beachrow .names { flex: 1; min-width: 0; }
@@ -242,10 +252,10 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
 .grabber { z-index: 3; }
 /* 16px from the sheet's top and right edges, like Apple Maps' close button. Its middle (38px down) is level with the
    title bar's small name (the bar is 71px tall) */
-.rclose { position: absolute; z-index: 3; top: 16px; right: 16px; transition: opacity .15s; }
+.rclose { position: absolute; z-index: 3; top: 15px; right: 15px;   /* 15 + the card's 1px outline = 16px from its outer edge */ transition: opacity .15s; }
 /* Share (Dec 7 mockup, shown only with ?share in the address): mirrors the X on the left, like Apple Maps */
 /* Share (Dec 7): mirrors the X on the left, like Apple Maps. Sends the beach's name, status and a ?beach= link */
-.rshare { position: absolute; z-index: 3; top: 16px; left: 16px; transition: opacity .15s; }
+.rshare { position: absolute; z-index: 3; top: 15px; left: 15px; transition: opacity .15s; }
 /* "Link copied": only when the browser has no share sheet (a desktop browser, or a phone on a non-secure address) */
 .toast { position: fixed; z-index: 900; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 70px); transform: translate(-50%, -8px);
   padding: 9px 16px; border-radius: 999px; font: 400 14px/18px var(--text); color: var(--app-text);
@@ -257,7 +267,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
    then a glass panel like the report's cards with the gauge (status word inside, as in the report), the reason, the
    advice and advisories, then a small "Full report" line that says the sheet opens. Text sizes match the Beaches list.
    Pulling the sheet up (or tapping) fades it into the full report while its gauge flies into the report's big one. */
-.spreview { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 18px 18px 14px;
+.spreview { position: absolute; z-index: 2; left: 0; right: 0; top: 0; padding: 25px 25px 14px;
   display: flex; flex-direction: column; gap: 12px; }
 .spreview .head { display: flex; align-items: flex-start; gap: 10px; }
 .spreview .head .t { flex: 1; min-width: 0; }
@@ -293,7 +303,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
   background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
 .btn svg { width: 24px; height: 24px; stroke-width: 1.9; }   /* side by side with the screenshot, 1.6 read lighter than Apple's */
 .rshare svg { stroke-width: 1.75; overflow: visible; }   /* taller box reaches just past the 24px frame; white on dark reads heavier: a touch thinner than the X so the two look equal */
-.spreview #spClose { margin: -2px -2px 0 0; }   /* the preview has 18px padding; this puts its X 16px from the edges too */
+.spreview #spClose { margin: -10px -10px 0 0; }   /* 25px padding + the card's 1px outline: this puts its X 16px from the card's outer edges, so its centre (38px in) is the corner curve's centre */
 
 /* ---------- About (Dec 8): a card that slides up from the bottom, like the full report sheet ----------
    Same glass, corners and width as the Beaches card at its tall size: from 12px under the Map / About row down to
@@ -303,7 +313,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
   position: fixed; z-index: 710; left: 10px; right: 10px; max-width: 440px; margin: 0 auto;
   top: calc(env(safe-area-inset-top, 0px) + 68px);   /* 12px + the 44px row + 12px */
   bottom: env(safe-area-inset-bottom, 0px);
-  border-radius: 32px; overflow: hidden;
+  border-radius: 38px; overflow: hidden;   /* same as the Beaches card */
   background: linear-gradient(180deg, rgba(70,84,72,.40), rgba(22,28,24,.62));
   border: 1px solid var(--frost-stroke);
   backdrop-filter: blur(26px) saturate(1.5); -webkit-backdrop-filter: blur(26px) saturate(1.5);
@@ -313,7 +323,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
 }
 .about.open { transform: none; visibility: visible; transition: transform .5s cubic-bezier(.32, .72, 0, 1), visibility 0s; }
 .about iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
-.about .aclose { position: absolute; z-index: 3; top: 16px; right: 16px; }
+.about .aclose { position: absolute; z-index: 3; top: 15px; right: 15px; }   /* 15 + the 1px outline: centred on the corner curve, like the Beaches card's X */
 /* the Beaches card and the show-all button fade back while About is up, so the glass shows only the map */
 .tray, .tools { transition: opacity .3s; }
 body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
@@ -517,11 +527,12 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   };
 
   // ---------- the card can be pulled up, like the sheet in Apple Maps ----------
-  // Two sizes: SHORT (3 beaches, how it opens) and TALL (fills the screen up to just under the top buttons).
+  // Three sizes: MINI (just the title, Dec 8, like Apple Maps' minimized card), SHORT (3 beaches, how it opens) and
+  // TALL (fills the screen up to just under the top buttons).
   // While the card is short, any drag on it resizes it. Once it is tall, the list scrolls instead; dragging down
   // when the list is already at its top (or dragging the line/title) brings the card back down.
   const SHORT = tray.offsetHeight;             // measured with the list at exactly 3 rows
-  let shortListH = list.offsetHeight;          // the list's height in the short card; re-measured each time it lands short
+  const shortListH = list.offsetHeight;        // the list's height in the short card
   list.style.height = '';                      // from now on the list fills whatever height the card has
   // full height: from the card's bottom edge up to 12px below the Map / About row. Measured from where both really
   // are on screen, not from innerHeight, because Safari sometimes reports a taller window partway through a
@@ -529,9 +540,19 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   const menubar = document.querySelector('.menubar');
   const tallH = () => Math.round(tray.getBoundingClientRect().bottom - menubar.getBoundingClientRect().bottom - 12);
   let up = false;                              // is the card at its tall size?
+  let mini = false;                            // is the card minimized to its title?
+  // minimized: a pill exactly twice the corner radius tall, so its round ends share a centre with the X (Dec 9).
+  // The title ("Beaches" + updated, or a beach's name + distance; both the same height) rises to sit level with the X:
+  // --lift is how far, reached gradually as the card shrinks (see .thead in the CSS)
+  const MINI = Math.round(2 * parseFloat(getComputedStyle(tray).borderTopLeftRadius));
+  const headH = document.querySelector('.thead').offsetHeight;
+  const trayCss = getComputedStyle(tray);   // (the title starts below the card's 1px outline as well as its padding)
+  tray.style.setProperty('--lift', parseFloat(trayCss.borderTopWidth) + parseFloat(trayCss.paddingTop) - (MINI - headH) / 2);
+  const restH = () => up ? tallH() : mini ? MINI : SHORT;   // the height the card rests at right now
   const grab = $('grab');
   function setH(h) {
     tray.style.height = h + 'px';
+    tray.style.setProperty('--open', Math.min(1, Math.max(0, (h - MINI) / (SHORT - MINI))).toFixed(3));
     placeTools();
     document.body.classList.toggle('sheet-up', h > SHORT + 40);
   }
@@ -550,61 +571,56 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   // where the list should be for the card's height right now: at restTop, or as close as a taller card allows
   // (growing the card slides the earlier beaches in from the top)
   const slideTop = () => Math.max(0, Math.min(restTop, contentH() - list.clientHeight));
-  // empty space under the last beach, so the browser never has to pull the list back on its own while the card's
-  // height changes (Safari did that a frame late, which made the rows shake). The script sets the list's place itself.
-  function padList(px) {
-    document.querySelector('.lpad')?.remove();
-    const pad = document.createElement('div');
-    pad.className = 'lpad'; pad.setAttribute('aria-hidden', 'true'); pad.style.height = px + 'px';
-    list.append(pad);
+  // the short list's place: how far its rows are moved up (see .list > * in the CSS)
+  let shift = 0;
+  function setShift(px, glide = false) {
+    shift = Math.max(0, Math.round(px));
+    list.classList.toggle('glide', glide);
+    list.style.setProperty('--shift', shift);
   }
-  function snapTo(goUp) {
-    up = goUp;
+  // a beach as the short list's top row (the last three beaches can't go higher than the bottom of the list)
+  const rowShift = r => Math.min(rows[r].offsetTop, Math.max(0, contentH() - shortListH));
+  function snapTo(goUp, goMini = false) {
+    up = goUp; mini = !goUp && goMini;
+    tray.classList.toggle('mini', mini);
     tray.classList.add('snap');
-    // a pull-up that didn't finish: as the card shrinks back, the rows slide back to where they were
-    // (growing the card had slid the earlier beaches in from the top). The glide below moves them, frame by frame.
-    const back = !up && selected === null && lastRow === null && restTop > 0;
-    // the list can scroll while the card is tall. When closing, keep scrolling on until the card has landed,
-    // so the selected beach can glide to the top row
+    const n = snapTo.n = (snapTo.n || 0) + 1;   // a newer glide stops this one's frame loop
+    // the short list was part way down: while the card glides, its rows stay put and the earlier beaches slide in from
+    // the top as it grows (or back out as it shrinks), frame by frame with the card, like during a drag
+    const from = up ? shift : restTop;           // going up: from where the rows are now; back down: where they were
+    const ride = !tray.classList.contains('placing') && from > 0 && (up || (selected === null && lastRow === null));
+    if (up) restTop = 0;                         // a pull-up that finishes starts the list over at the top
+    // the list can scroll while the card is tall. Once the card is short again, put the selected (or just closed) beach
+    // as the top row (it can't get there while tall)
     clearTimeout(snapTo.t);
     if (up) tray.classList.add('up');
     else snapTo.t = setTimeout(() => {
       if (up) return;
       tray.classList.remove('up');
-      if (back) return;                            // the glide below puts the list back and tidies up
-      // once the card is short again, glide the selected beach to the top row (it can't get there while tall)
+      if (ride) return;                            // the frame loop below puts the list back
       const r = selected !== null ? selected : lastRow;
       lastRow = null;
-      document.querySelector('.lpad')?.remove();   // the card is short now; the list no longer needs the extra space
-      shortListH = list.clientHeight;
-      list.scrollTo({ top: r === null ? restTop : rows[r].offsetTop, behavior: 'smooth' });
+      if (list.scrollTop > 0) list.scrollTo({ top: 0, behavior: 'smooth' });   // a tall list scrolled down (small phones)
+      setShift(r === null ? restTop : rowShift(r), true);
     }, 520);
     grab.setAttribute('aria-expanded', up);
     markMap();
-    grab.setAttribute('aria-label', up ? 'Show fewer beaches' : 'Show more beaches');
-    setH(up ? tallH() : SHORT);
+    grab.setAttribute('aria-label', up ? 'Show fewer beaches' : mini ? 'Show the card' : 'Show more beaches');
+    setH(restH());
     // the report goes back to its top when the sheet comes down, so the short sheet shows the status
     if (!up && tray.classList.contains('placing')) $('rframe').contentWindow?.scrollTo({ top: 0, behavior: 'smooth' });
-    // tall: start from the first beach, so no row is cut off. It glides there while the card grows; an instant
-    // jump swapped the rows on screen when the list had been left part way down (Dec 8)
-    if (up) {
-      list.scrollTo({ top: 0, behavior: 'smooth' }); restTop = 0;
-      snapTo.t = setTimeout(() => { if (up) document.querySelector('.lpad')?.remove(); }, 520);
-    }
-    // keep the show-all button riding on the card while it glides. When putting the list back, keep going until the
-    // card has really landed (the glide can run a little long), then set the list exactly and remove the extra space.
+    // keep the show-all button riding on the card while it glides, and the list with it (until it has really landed:
+    // the glide can run a little long)
     const t0 = performance.now();
     (function follow() {
+      if (snapTo.n !== n) return;
       placeTools();
       const now = performance.now();
-      if (back) {
-        if (up) return;                            // pulled up again part way: that takes over
-        list.scrollTop = slideTop();               // as far as the card's height allows this frame
-        const landed = !drag && Math.abs(tray.offsetHeight - SHORT) < 1;   // (a finger on the card again: wait for it)
+      if (ride) {
+        setShift(Math.max(0, Math.min(from, contentH() - list.clientHeight)));
+        const landed = !drag && Math.abs(tray.offsetHeight - restH()) < 1;   // (a finger on the card again: wait for it)
         if ((landed && now - t0 > 100) || (!drag && now - t0 > 1500)) {
-          list.scrollTop = restTop;
-          document.querySelector('.lpad')?.remove();
-          shortListH = list.clientHeight;
+          setShift(up ? 0 : from, true);           // exactly there (tall: the top; a small phone's list may not fit)
           return;
         }
         requestAnimationFrame(follow);
@@ -612,10 +628,12 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     })();
   }
   setH(SHORT);
-  const refit = () => { if (!drag) setH(up ? tallH() : SHORT); };
+  const refit = () => { if (!drag) setH(restH()); };
   addEventListener('resize', refit);
   if (window.visualViewport) visualViewport.addEventListener('resize', refit);   // Safari's bars changing size
-  grab.addEventListener('click', () => snapTo(!up));
+  grab.addEventListener('click', () => snapTo(!up && !mini));   // minimized: back to short; short: tall; tall: short
+  // tapping the minimized title opens the card again
+  document.querySelector('.thead').addEventListener('click', () => { if (mini && !dragged) snapTo(false); });
 
   // Dragging works the same on the Beaches list and on a beach's full report: while the card is tall, a drag that
   // starts anywhere scrolls the content, unless the content is already at its top and the finger moves down, in
@@ -625,11 +643,10 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     // catch the card mid-glide: freeze it where it is right now
     const h = tray.offsetHeight;
     // the short list's place right now (only when the card is resting short, not caught part way through a glide)
-    if (!up && !tray.classList.contains('placing') && Math.abs(h - SHORT) < 2) {
-      restTop = list.scrollTop;
-      if (restTop > 0) padList(tallH());
-    }
-    const slide = !up && !tray.classList.contains('placing') && Math.abs(h - SHORT) < 2 && restTop > 0;
+    const resting = !up && !tray.classList.contains('placing') && Math.abs(h - restH()) < 2;
+    if (resting) restTop = shift;
+    const slide = resting && restTop > 0;
+    if (slide) list.classList.remove('glide');   // the rows follow the finger exactly, no easing
     tray.classList.remove('snap'); tray.style.height = h + 'px';
     drag = { y0: y, h0: h, mode: null, onHead, atTop, last: [[y, ts]], slide };
     dragged = false;
@@ -645,12 +662,12 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     e.preventDefault();
     if (Math.abs(dy) > 4) dragged = true;
     let h = drag.h0 - dy;
-    const lo = SHORT, hi = tallH();
+    const lo = MINI, hi = tallH();
     if (h > hi) h = hi + (h - hi) * .25;          // past either size it stretches only a little (rubber band)
     if (h < lo) h = lo - (lo - h) * .25;
     setH(h);
     // the short list was part way down: move it in the same step as the card, not a frame later
-    if (drag.slide && !up) list.scrollTop = slideTop();
+    if (drag.slide && !up) setShift(slideTop());
     drag.last.push([y, ts]); if (drag.last.length > 4) drag.last.shift();
   }
   function dragEnd() {
@@ -660,13 +677,14 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       const [a, b] = [drag.last[0], drag.last[drag.last.length - 1]];
       const v = b[1] > a[1] ? (a[0] - b[0]) / (b[1] - a[1]) : 0;     // px per ms, positive = moving up
       const aim = tray.offsetHeight + v * 200;
-      snapTo(aim > (SHORT + tallH()) / 2);
+      // the nearest of the three sizes (a quick flick carries it on to the next one)
+      if (aim > (SHORT + tallH()) / 2) snapTo(true);
+      else snapTo(false, aim < (MINI + SHORT) / 2);
     } else if (drag.mode === 'sheet') {
-      snapTo(up);                                  // tiny move: settle back where it was
-    } else if (drag.mode === null && Math.abs(tray.offsetHeight - (up ? tallH() : SHORT)) > 1) {
-      snapTo(up);                                  // a tap that caught the card mid-glide: let it finish the glide
+      snapTo(up, mini);                            // tiny move: settle back where it was
+    } else if (drag.mode === null && Math.abs(tray.offsetHeight - restH()) > 1) {
+      snapTo(up, mini);                            // a tap that caught the card mid-glide: let it finish the glide
     }
-    if (drag.slide && drag.mode !== 'sheet') document.querySelector('.lpad')?.remove();   // a tap, not a drag: no space needed
     drag = null;
   }
   const listAtTop = () => list.scrollTop <= 0;
@@ -675,7 +693,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   }, { passive: true });
   tray.addEventListener('touchmove', e => dragMove(e.touches[0].clientY, e.timeStamp, e), { passive: false });
   tray.addEventListener('touchend', dragEnd);
-  tray.addEventListener('touchcancel', () => { if (drag) { snapTo(up); drag = null; } });
+  tray.addEventListener('touchcancel', () => { if (drag) { snapTo(up, mini); drag = null; } });
 
   // the full report: its touches happen inside the frame. Positions are turned into page positions (the frame moves
   // with the card), and "at its top" means the report is scrolled all the way up.
@@ -689,7 +707,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     doc.addEventListener('touchstart', e => dragStart(pageY(e.touches[0]), e.timeStamp, false, reportAtTop), { passive: true });
     doc.addEventListener('touchmove', e => dragMove(pageY(e.touches[0]), e.timeStamp, e), { passive: false });
     doc.addEventListener('touchend', dragEnd);
-    doc.addEventListener('touchcancel', () => { if (drag) { snapTo(up); drag = null; } });
+    doc.addEventListener('touchcancel', () => { if (drag) { snapTo(up, mini); drag = null; } });
   }
   rframe.addEventListener('load', hookReport);
   hookReport();   // in case the report finished loading before this ran
@@ -800,7 +818,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     BEACHES.forEach((o, j) => j !== i && o.marker.setZIndexOffset(0));
     rows[i].classList.add('on');
     if (!tray.classList.contains('up'))        // (while the card is closing, snapTo scrolls once it has landed)
-      $('list').scrollTo({ top: rows[i].offsetTop, behavior: 'smooth' }); // selected beach becomes the top row
+      setShift(rowShift(i), true);               // selected beach becomes the top row
 
     // the sheet keeps its size; its content becomes the beach's preview
     // the full report behind the preview becomes this beach's own report. replace(): swapping it doesn't add a step
@@ -817,7 +835,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     $('spAdvice').textContent = ADVICE[b.s];
     $('spAdv').textContent = b.advisory[0];   // same advisory as the report (its full wording, with the time, is there)
     tray.classList.add('placing');
-    if (up) snapTo(false);
+    if (up || mini) snapTo(false);             // tall or minimized: the preview shows at the short size
     morph.start();
     fillGauge(b);
 
@@ -845,15 +863,12 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     lastRow = selected;
     // short card: the list is still hidden behind the preview, so put it at this beach right away (a glide started
     // while it was hidden doesn't always finish)
-    if (!up && selected !== null) list.scrollTop = rows[selected].offsetTop;
+    if (!up && selected !== null) setShift(rowShift(selected));
     if (up && selected !== null) {
       // closing a full report: the card is still tall. Put the list where it will be once the card is short (this beach
       // as the top row, or the last three beaches) before it shows, so only the card moves and the rows stay put.
-      // While tall the whole list fits, so it can't scroll that far: add empty space under the last beach for now.
-      document.querySelector('.lpad')?.remove();
-      const target = Math.min(rows[selected].offsetTop, contentH() - shortListH);
-      padList(Math.max(0, target + list.clientHeight - contentH()));
-      list.scrollTop = target;
+      list.scrollTop = 0;
+      setShift(rowShift(selected));
     }
     deselect();
     snapTo(false);                             // back to the short list
@@ -887,7 +902,10 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   };
   $('spClose').onclick = closePlace;
   // tapping the preview (or its "Full report" line) opens the report; dragging it works too
-  $('spreview').addEventListener('click', e => { if (!e.target.closest('#spClose') && !dragged && !up) snapTo(true); });
+  $('spreview').addEventListener('click', e => {
+    if (e.target.closest('#spClose') || dragged || up) return;
+    snapTo(!mini);                               // minimized: back to the preview; preview: the full report
+  });
   $('spreview').style.height = SHORT + 'px';
 
   // ---------- the morph: pulling the sheet up turns the preview into the full report ----------
@@ -978,7 +996,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     closeAbout();
     if (tray.classList.contains('placing')) closePlace(); else if (up) snapTo(false);
     lastRow = null; restTop = 0;   // "show everything": the list goes back to the top
-    if (!up) list.scrollTo({ top: 0, behavior: 'smooth' });   // (a card that is closing gets there when it lands)
+    if (!up) setShift(0, true);   // (a card that is closing gets there when it lands)
     fitAll(true, SHORT);
   };
   // ---------- About: the card slides up over the map; X (or Map, or the logo) slides it back down ----------
@@ -1004,6 +1022,53 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   }
   $('aboutPill').onclick = e => { e.preventDefault(); openAbout(); };
   $('aClose').onclick = closeAbout;
+  // swipe down to close (Dec 9), like the pulled-up beach card: when the text is at its top, dragging down moves the
+  // card with the finger and the card underneath (list, preview or full report, left exactly as it was) fades back in.
+  // Let go past a third of the way, or with a flick, and it closes; otherwise it springs back up.
+  // When the text is scrolled down, dragging scrolls it.
+  const aframe = $('aframe');
+  let aDrag = null;
+  const under = [tray, document.querySelector('.tools')];
+  function aStart(y, ts) {
+    const main = aframe.contentDocument?.querySelector('main');
+    aDrag = aboutOpen ? { y0: y, mode: null, atTop: !main || main.scrollTop <= 0, last: [[y, ts]], dy: 0 } : null;
+  }
+  function aMove(y, ts, e) {
+    if (!aDrag) return;
+    const dy = y - aDrag.y0;
+    if (aDrag.mode === null) aDrag.mode = dy > 0 && aDrag.atTop ? 'card' : 'scroll';
+    if (aDrag.mode !== 'card') return;
+    e.preventDefault();
+    aDrag.dy = Math.max(0, dy);
+    about.style.transition = 'none';
+    about.style.transform = `translateY(${aDrag.dy}px)`;
+    const k = Math.min(1, aDrag.dy / (about.offsetHeight * .5));
+    under.forEach(el => { el.style.transition = 'none'; el.style.opacity = k; });
+    aDrag.last.push([y, ts]); if (aDrag.last.length > 4) aDrag.last.shift();
+  }
+  function aEnd() {
+    if (!aDrag) return;
+    const d = aDrag; aDrag = null;
+    if (d.mode !== 'card') return;
+    const [a, b] = [d.last[0], d.last[d.last.length - 1]];
+    const v = b[1] > a[1] ? (b[0] - a[0]) / (b[1] - a[1]) : 0;   // px per ms, positive = moving down
+    // hand back to the CSS glides, starting from where the finger left things
+    about.style.transition = ''; about.style.transform = '';
+    under.forEach(el => { el.style.transition = ''; el.style.opacity = ''; });
+    if (d.dy > about.offsetHeight / 3 || (v > .5 && d.dy > 10)) closeAbout();
+  }
+  function hookAbout() {
+    const doc = aframe.contentDocument;
+    if (!doc || doc.__dragHooked) return;
+    doc.__dragHooked = true;
+    const pageY = t => t.clientY + aframe.getBoundingClientRect().top;   // the frame moves with the card
+    doc.addEventListener('touchstart', e => aStart(pageY(e.touches[0]), e.timeStamp), { passive: true });
+    doc.addEventListener('touchmove', e => aMove(pageY(e.touches[0]), e.timeStamp, e), { passive: false });
+    doc.addEventListener('touchend', aEnd);
+    doc.addEventListener('touchcancel', aEnd);
+  }
+  aframe.addEventListener('load', hookAbout);
+  hookAbout();
   addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
 
   $('fit').onclick = showAll;
