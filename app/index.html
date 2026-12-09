@@ -82,11 +82,10 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
    Both the grey and the blur fade in eased steps (fast near the edge, slow near the photo), so there is no
    visible point where the frost starts. */
 .top-frost {
-  /* Dec 9: 72px tall in Safari (was 150, then 126, then 100): just past the hard line where Safari's navy status-bar
-     strip ends (62px on an iPhone 18 Pro), which is the line this fade exists to hide. Checked in the simulator: 72, 80
-     and 90 all hide it. (The home-screen app keeps 150: its row sits lower, see html.webapp.) The steps are % of the
+  /* Dec 9: 100px tall in Safari (was 150, then 126), so the navy and blur stay up around the clock and the top of the
+     Map / About row. (The home-screen app keeps 150: its row sits lower, see html.webapp.) The steps are % of the
      height, the same curve as before. */
-  position: absolute; left: 0; right: 0; top: 0; height: 72px; z-index: 450; pointer-events: none;
+  position: absolute; left: 0; right: 0; top: 0; height: 100px; z-index: 450; pointer-events: none;
   background: linear-gradient(180deg, #0a1a26 0, rgba(10,26,38,.86) 12%, rgba(10,26,38,.68) 24%, rgba(10,26,38,.5) 36%, rgba(10,26,38,.33) 49.3%, rgba(10,26,38,.19) 62.7%, rgba(10,26,38,.08) 77.3%, rgba(10,26,38,.02) 90.7%, rgba(10,26,38,0) 100%);
   backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
   -webkit-mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
@@ -148,16 +147,16 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
      card sits off the bottom of the screen, or it ends up partly behind the card.
    - iOS draws its own blur under the clock, about 25px further down than Safari's, over the top of the Map / About
      row: move the row (and everything measured from it) down by 24px, just clear of it.
-   - No Safari toolbar to sit on: the cards sit 22px from the bottom of the screen, just clear of the home bar
-     (10px looked crammed, Dec 9).
+   - No Safari toolbar to sit on: the cards sit 10px from the bottom of the screen, the same gap as at their sides
+     (left/right 10px), chosen Dec 9 after trying 22 and 30.
    - iOS also gives a home-screen app a page shorter than the screen (812 of 874pt on an iPhone 18 Pro: it leaves out
      a strip the height of the status bar), so the map stopped short over a plain navy strip and everything anchored
      to the bottom sat that much too high. 100lvh is the true screen height: the page is made that tall, and the cards
      are moved down by the difference (--below; 0 if iOS ever reports the full height). */
 html.webapp { --below: calc(100lvh - 100dvh); }
 html.webapp, html.webapp body { height: 100lvh; }
-html.webapp .tray, html.webapp .about { bottom: calc(22px - var(--below)); }
-html.webapp .tools { margin-bottom: calc(22px - var(--below)); }
+html.webapp .tray, html.webapp .about { bottom: calc(10px - var(--below)); }
+html.webapp .tools { margin-bottom: calc(10px - var(--below)); }
 html.webapp .top-frost { height: 150px; }
 html.webapp .menubar { top: calc(env(safe-area-inset-top, 0px) + 36px); }
 html.webapp .about { top: calc(env(safe-area-inset-top, 0px) + 92px); }
