@@ -147,16 +147,16 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
      card sits off the bottom of the screen, or it ends up partly behind the card.
    - iOS draws its own blur under the clock, about 25px further down than Safari's, over the top of the Map / About
      row: move the row (and everything measured from it) down by 24px, just clear of it.
-   - No Safari toolbar to sit on: the cards sit 22px from the bottom of the screen, just clear of the home bar
-     (10px looked crammed, Dec 9).
+   - No Safari toolbar to sit on: the cards sit 10px from the bottom of the screen, the same gap as at their sides
+     (left/right 10px), chosen Dec 9 after trying 22 and 30.
    - iOS also gives a home-screen app a page shorter than the screen (812 of 874pt on an iPhone 18 Pro: it leaves out
      a strip the height of the status bar), so the map stopped short over a plain navy strip and everything anchored
      to the bottom sat that much too high. 100lvh is the true screen height: the page is made that tall, and the cards
      are moved down by the difference (--below; 0 if iOS ever reports the full height). */
 html.webapp { --below: calc(100lvh - 100dvh); }
 html.webapp, html.webapp body { height: 100lvh; }
-html.webapp .tray, html.webapp .about { bottom: calc(22px - var(--below)); }
-html.webapp .tools { margin-bottom: calc(22px - var(--below)); }
+html.webapp .tray, html.webapp .about { bottom: calc(10px - var(--below)); }
+html.webapp .tools { margin-bottom: calc(10px - var(--below)); }
 html.webapp .top-frost { height: 150px; }
 html.webapp .menubar { top: calc(env(safe-area-inset-top, 0px) + 36px); }
 html.webapp .about { top: calc(env(safe-area-inset-top, 0px) + 92px); }
