@@ -168,10 +168,11 @@ a.pill { cursor: pointer; }
 .line svg { position: absolute; z-index: 1; top: 6px; transform: translateX(-6px); overflow: visible; }
 .sentence { font: 400 14px/19px var(--text); margin: 0; }
 
-.beachrow { display: flex; align-items: center; gap: 12px; }
+.beachrow { display: flex; align-items: center; gap: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.beachrow:active .names, .beachrow:active .arrow { opacity: .6; }   /* pressed: a quick dim, like a list row */
 .beachrow .names { flex: 1; min-width: 0; }
-.beachrow .name { font: 400 17px/22px var(--text); }
-.beachrow .dist { font: 400 13px/18px var(--text); }
+.beachrow .name { font: 400 15px/20px var(--text); }   /* = the Conditions rows (Dec 8, option B) */
+.beachrow .dist { font: 400 12px/16px var(--text); }
 .spill { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; }
 .spill .sdot { width: 8px; height: 8px; border-radius: 50%; }
 .spill .mono { color: var(--app-text); }
@@ -451,6 +452,19 @@ html.embed .tbar.on span { opacity: 1; }
     row.querySelector('.dist').textContent = d.toFixed(1) + ' mi';
     row.querySelector('.sdot').style.background = VAR[r.s];
     row.querySelector('.spill .mono').textContent = WORD[r.s];
+    row.dataset.id = r.id;
+    row.setAttribute('role', 'link'); row.tabIndex = 0;
+    row.setAttribute('aria-label', `${r.name}, ${d.toFixed(1)} miles, ${WORD[r.s]}`);
+  });
+  // tapping a nearby beach: inside the map's sheet, the map drops to that beach's preview card and flies to its dot;
+  // on its own (not in the sheet), this page opens the map with that beach
+  const openNearby = row => {
+    if (document.documentElement.classList.contains('embed') && parent !== window) parent.postMessage({ nearby: row.dataset.id }, location.origin);
+    else location.href = 'index.html?beach=' + row.dataset.id;
+  };
+  qa('.beachrow').forEach(row => {
+    row.addEventListener('click', () => openNearby(row));
+    row.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNearby(row); } });
   });
 })();
 </script>
