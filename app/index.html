@@ -223,6 +223,13 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
    scroll change a frame after a height change, so scrolling the list while the card was resized made the rows shake;
    a move like this is drawn in the same frame as the card. .glide eases it (same curve as the card). */
 .list > * { transform: translateY(calc(var(--shift, 0) * -1px)); }
+/* while the card is dragged or glides from a list that was part way down (Dec 9): the browser places the rows itself
+   from the list's own height (100cqh), in the same layout step as the card's height, so the two can't disagree by a
+   pixel or a frame (the script doing it every frame made the rows shake). The rule: keep the last beach at the bottom
+   of the list, but never move the rows past where they started (--rest) or above the first beach (0).
+   --end is where the last beach ends. */
+.list { container-type: size; }
+.list.slide > * { transform: translateY(calc(-1 * clamp(0px, calc(var(--end) * 1px - 100cqh), calc(var(--rest) * 1px)))); }
 .list.glide > * { transition: transform .5s cubic-bezier(.32, .72, 0, 1), background .2s; }
 /* rows reuse the report's Nearby beaches row; the highlight runs the full width of the card, square-edged */
 .beachrow {
@@ -568,15 +575,22 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   let restTop = 0;
   // all ten rows + the 16px after the last one
   const contentH = () => { const last = rows[rows.length - 1]; return last.offsetTop + last.offsetHeight + 16; };
-  // where the list should be for the card's height right now: at restTop, or as close as a taller card allows
-  // (growing the card slides the earlier beaches in from the top)
-  const slideTop = () => Math.max(0, Math.min(restTop, contentH() - list.clientHeight));
   // the short list's place: how far its rows are moved up (see .list > * in the CSS)
   let shift = 0;
   function setShift(px, glide = false) {
     shift = Math.max(0, Math.round(px));
+    list.classList.remove('slide');
     list.classList.toggle('glide', glide);
     list.style.setProperty('--shift', shift);
+  }
+  // hand the rows' place to the CSS rule (.list.slide) while the card's height changes: from `rest` (where they are
+  // now), the earlier beaches slide in from the top as the card grows. Exact, frame by frame, with no script per frame.
+  function slideFrom(rest) {
+    const last = rows[rows.length - 1];
+    list.style.setProperty('--end', last.offsetTop + last.offsetHeight);
+    list.style.setProperty('--rest', rest);
+    list.classList.remove('glide');
+    list.classList.add('slide');
   }
   // a beach as the short list's top row (the last three beaches can't go higher than the bottom of the list)
   const rowShift = r => Math.min(rows[r].offsetTop, Math.max(0, contentH() - shortListH));
@@ -590,6 +604,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     const from = up ? shift : restTop;           // going up: from where the rows are now; back down: where they were
     const ride = !tray.classList.contains('placing') && from > 0 && (up || (selected === null && lastRow === null));
     if (up) restTop = 0;                         // a pull-up that finishes starts the list over at the top
+    if (ride) slideFrom(from);
     // the list can scroll while the card is tall. Once the card is short again, put the selected (or just closed) beach
     // as the top row (it can't get there while tall)
     clearTimeout(snapTo.t);
@@ -617,10 +632,9 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       placeTools();
       const now = performance.now();
       if (ride) {
-        setShift(Math.max(0, Math.min(from, contentH() - list.clientHeight)));
         const landed = !drag && Math.abs(tray.offsetHeight - restH()) < 1;   // (a finger on the card again: wait for it)
         if ((landed && now - t0 > 100) || (!drag && now - t0 > 1500)) {
-          setShift(up ? 0 : from, true);           // exactly there (tall: the top; a small phone's list may not fit)
+          setShift(up ? 0 : from, true);           // landed: back to a plain value (the same place; tall on a small phone: the top)
           return;
         }
         requestAnimationFrame(follow);
@@ -646,7 +660,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     const resting = !up && !tray.classList.contains('placing') && Math.abs(h - restH()) < 2;
     if (resting) restTop = shift;
     const slide = resting && restTop > 0;
-    if (slide) list.classList.remove('glide');   // the rows follow the finger exactly, no easing
+    if (slide) slideFrom(restTop);              // the rows follow the card exactly (see .list.slide)
     tray.classList.remove('snap'); tray.style.height = h + 'px';
     drag = { y0: y, h0: h, mode: null, onHead, atTop, last: [[y, ts]], slide };
     dragged = false;
@@ -666,8 +680,6 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
     if (h > hi) h = hi + (h - hi) * .25;          // past either size it stretches only a little (rubber band)
     if (h < lo) h = lo - (lo - h) * .25;
     setH(h);
-    // the short list was part way down: move it in the same step as the card, not a frame later
-    if (drag.slide && !up) setShift(slideTop());
     drag.last.push([y, ts]); if (drag.last.length > 4) drag.last.shift();
   }
   function dragEnd() {
@@ -676,22 +688,23 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
       // where would the card end up if it kept moving at the finger's speed? snap to the nearer size
       const [a, b] = [drag.last[0], drag.last[drag.last.length - 1]];
       const v = b[1] > a[1] ? (a[0] - b[0]) / (b[1] - a[1]) : 0;     // px per ms, positive = moving up
-      // the three sizes, small to big. Like Apple Maps (Dec 9): a flick goes on to the next size in its direction, but
-      // only one step from where the drag started; skipping the middle size takes a very fast flick. A slow release
-      // lands on the nearest size, wherever the finger took the card.
-      const sizes = [MINI, SHORT, tallH()], h = tray.offsetHeight;
+      // where the card would end up if it kept going for a moment at the finger's speed: the nearest size to that
+      // (the original rule, unchanged since before the minimized size). The one addition (Dec 9): a release can't jump two
+      // sizes (minimized <-> full) unless the flick is very fast, like Apple Maps; otherwise it stops at the short size.
+      const sizes = [MINI, SHORT, tallH()];
       const near = y => sizes.reduce((best, d, i) => Math.abs(y - d) < Math.abs(y - sizes[best]) ? i : best, 0);
-      const FLICK = .5, SKIP = 2.5;                 // px per ms
-      let to = near(h);
-      if (v > FLICK) to = Math.max(to, sizes.findIndex(d => d > h + 2) < 0 ? 2 : sizes.findIndex(d => d > h + 2));
-      else if (v < -FLICK) { const below = sizes.map((d, i) => d < h - 2 ? i : -1).filter(i => i >= 0); to = Math.min(to, below.length ? below[below.length - 1] : 0); }
-      const from = near(drag.h0);
-      if (Math.abs(v) > FLICK && Math.abs(v) < SKIP && Math.abs(to - from) > 1) to = from + Math.sign(to - from);
+      const aim = tray.offsetHeight + v * 200;
+      let to = near(aim);
+      const from = near(drag.h0), SKIP = 2.5;       // px per ms
+      // (only when the speed is what carries it past the short size; a card the finger itself took there stays)
+      if (Math.abs(to - from) > 1 && Math.abs(v) < SKIP && near(tray.offsetHeight) !== to) to = from + Math.sign(to - from);
       snapTo(to === 2, to === 0);
     } else if (drag.mode === 'sheet') {
       snapTo(up, mini);                            // tiny move: settle back where it was
     } else if (drag.mode === null && Math.abs(tray.offsetHeight - restH()) > 1) {
       snapTo(up, mini);                            // a tap that caught the card mid-glide: let it finish the glide
+    } else if (drag.slide) {
+      setShift(restTop);                           // a tap on a resting card: the rows go back to a plain value (same place)
     }
     drag = null;
   }
@@ -1080,7 +1093,12 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   addEventListener('keydown', e => { if (e.key === 'Escape') closeAbout(); });
 
   $('fit').onclick = showAll;
-  $('logoBtn').onclick = showAll;
+  // the logo goes all the way back to the default screen (Dec 9): the whole bay and the short Beaches list at the top,
+  // also from a minimized card. (The target button stays as it was: it leaves a minimized card minimized.)
+  $('logoBtn').onclick = () => {
+    showAll();
+    if (mini) snapTo(false);
+  };
   // Map never reloads the page (that would replay the opening animation). While a full report is open, it closes
   // the report and shows the map with the list, like X; on the map itself it does nothing
   $('mapPill').onclick = e => {
