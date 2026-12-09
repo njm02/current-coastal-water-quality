@@ -82,8 +82,10 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
    Both the grey and the blur fade in eased steps (fast near the edge, slow near the photo), so there is no
    visible point where the frost starts. */
 .top-frost {
-  position: absolute; left: 0; right: 0; top: 0; height: 150px; z-index: 450; pointer-events: none;
-  background: linear-gradient(180deg, #0a1a26 0, rgba(10,26,38,.86) 18px, rgba(10,26,38,.68) 36px, rgba(10,26,38,.5) 54px, rgba(10,26,38,.33) 74px, rgba(10,26,38,.19) 94px, rgba(10,26,38,.08) 116px, rgba(10,26,38,.02) 136px, rgba(10,26,38,0) 150px);
+  /* Dec 9: 126px tall in Safari (was 150), so it ends just under the Map / About row like it does in the home-screen
+     app, where the row sits lower (html.webapp keeps 150). The steps are now % of the height, the same curve as before. */
+  position: absolute; left: 0; right: 0; top: 0; height: 126px; z-index: 450; pointer-events: none;
+  background: linear-gradient(180deg, #0a1a26 0, rgba(10,26,38,.86) 12%, rgba(10,26,38,.68) 24%, rgba(10,26,38,.5) 36%, rgba(10,26,38,.33) 49.3%, rgba(10,26,38,.19) 62.7%, rgba(10,26,38,.08) 77.3%, rgba(10,26,38,.02) 90.7%, rgba(10,26,38,0) 100%);
   backdrop-filter: blur(18px) saturate(1.3); -webkit-backdrop-filter: blur(18px) saturate(1.3);
   -webkit-mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
           mask-image: linear-gradient(180deg, #000 0, #000 15%, rgba(0,0,0,.9) 30%, rgba(0,0,0,.74) 45%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.36) 70%, rgba(0,0,0,.19) 82%, rgba(0,0,0,.07) 92%, transparent);
@@ -140,11 +142,21 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
 /* home-screen app only (Dec 9). These rules need the "webapp" class, which the script at the top of <body> adds only
    when iOS says the page was opened from the home screen (navigator.standalone), so in Safari they never apply.
    (The CSS check for this, display-mode: standalone, stays false on iOS without a web app manifest.)
-   - With no Safari toolbar the card sits above the home bar (safe-area-inset-bottom), but the script places this
-     button from the card's height alone, so it ended up low and partly behind the card: lift it by the same amount.
+   - The script places the pinpoint button from the card's height alone, so it has to be lifted by however far the
+     card sits off the bottom of the screen, or it ends up partly behind the card.
    - iOS draws its own blur under the clock, about 25px further down than Safari's, over the top of the Map / About
-     row: move the row (and everything measured from it) down by 24px, just clear of it. */
-html.webapp .tools { margin-bottom: env(safe-area-inset-bottom, 0px); }
+     row: move the row (and everything measured from it) down by 24px, just clear of it.
+   - No Safari toolbar to sit on: the cards sit 10px from the bottom of the screen, the same gap as at their sides,
+     like Apple Maps' card. The home bar floats over the card's bottom edge, as it does in Apple's apps.
+   - iOS also gives a home-screen app a page shorter than the screen (812 of 874pt on an iPhone 18 Pro: it leaves out
+     a strip the height of the status bar), so the map stopped short over a plain navy strip and everything anchored
+     to the bottom sat that much too high. 100lvh is the true screen height: the page is made that tall, and the cards
+     are moved down by the difference (--below; 0 if iOS ever reports the full height). */
+html.webapp { --below: calc(100lvh - 100dvh); }
+html.webapp, html.webapp body { height: 100lvh; }
+html.webapp .tray, html.webapp .about { bottom: calc(10px - var(--below)); }
+html.webapp .tools { margin-bottom: calc(10px - var(--below)); }
+html.webapp .top-frost { height: 150px; }
 html.webapp .menubar { top: calc(env(safe-area-inset-top, 0px) + 36px); }
 html.webapp .about { top: calc(env(safe-area-inset-top, 0px) + 92px); }
 html.webapp .toast { top: calc(env(safe-area-inset-top, 0px) + 94px); }
@@ -521,7 +533,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   // Malibu sits just off the left edge in this view (it's far west of the others).
   const viewBounds = L.latLngBounds(BEACHES.slice(1).map(b => b.at));
   const fitAll = (animate, trayH = document.getElementById('tray').offsetHeight) => map.fitBounds(viewBounds, {
-    paddingTopLeft: [110, 120],
+    paddingTopLeft: [110, navigator.standalone ? 144 : 120],   // home-screen app: its top row sits 24px lower (see html.webapp)
     paddingBottomRight: [127, trayH + 58], animate });
   fitAll(false);
 
