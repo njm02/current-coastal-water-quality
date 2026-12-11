@@ -33,7 +33,7 @@
   --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --app-text: #f5f5f7;
   --app-text-2: rgba(255, 255, 255, 0.85);
-  --app-dim: rgba(245, 245, 247, 0.55);
+  --app-dim: rgba(245, 245, 247, 0.70);
   --app-hairline: rgba(255, 255, 255, 0.16);
   --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;
   /* frosted glass over the map: the blur picks up the green and blue of the photo underneath */
@@ -197,7 +197,7 @@ html.webapp .toast { top: calc(env(safe-area-inset-top, 0px) + 94px); }
 .spill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .spill .sdot { width: 7px; height: 7px; border-radius: 50%; }
 .spill .sdot.hollow { background: none !important; border: 1.5px solid var(--nodata); }
-.spill .mono { color: var(--app-text); font-size: 10px; }
+.spill .mono { color: var(--app-text); font-size: 12px; }   /* Dec 11: 10 → 12, a tester found the text small */
 
 /* ---------- bottom tray: bay overview, expands into the list of beaches ---------- */
 .tray {
@@ -218,7 +218,7 @@ html.webapp .toast { top: calc(env(safe-area-inset-top, 0px) + 94px); }
 .tray h1 { font: 400 22px/28px var(--text); margin: 0; }   /* Regular, same as the preview names and the report title */
 /* one update time for the whole map: the prediction runs for every beach at once, so it is said here once,
    not on each card. A card only gets a line under its name when that beach is out of step (see b.stale). */
-.tray .updated { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }
+.tray .updated { font: 400 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }
 /* the short line at the top that shows the card can be pulled up; tapping it also opens or closes the card */
 .grabber {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%);
@@ -311,7 +311,7 @@ body.sheet-up .tools { opacity: 0; pointer-events: none; }
 .spreview .head { display: flex; align-items: flex-start; gap: 10px; }
 .spreview .head .t { flex: 1; min-width: 0; }
 .spreview .name { font: 400 22px/28px var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* same size as "Beaches", regular like the report's title (Dec 7), so only the size changes as it grows */
-.spreview .sub { font: 300 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }                            /* = "Updated …" */
+.spreview .sub { font: 400 12px/16px var(--text); color: var(--app-dim); margin-top: 2px; }                            /* = "Updated …" */
 .spanel { flex: 1; min-height: 0; display: flex; align-items: center; gap: 16px; padding: 12px 14px; border-radius: 20px;
   background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); }                                       /* = the report's cards */
 .spgauge { position: relative; flex: none; width: 116.8px; height: 102.1px; }   /* the report's horseshoe at 0.42 size */
