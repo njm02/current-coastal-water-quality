@@ -11,9 +11,8 @@
 <!-- inside the map page's About card (about.html?embed): no menu bar, clear background -->
 <script>if (/[?&]embed\b/.test(location.search)) document.documentElement.classList.add('embed');</script>
 <style>
-/* Current · About (placeholder, Dec 8, 2026).
-   Only here so the About button goes somewhere. Same menu bar as the map page, with About selected.
-   The sections below are empty slots to fill in later. */
+/* Current · About (Dec 8, 2026; text Dec 11 from docs/about-page-draft.md, "Middle version").
+   Same menu bar as the map page, with About selected. Also shown inside the map's About card (about.html?embed). */
 :root {
   color-scheme: dark;
   --text: "Geist", "Helvetica Neue", Arial, sans-serif;
@@ -22,6 +21,7 @@
   --app-text-2: rgba(255, 255, 255, 0.85);
   --app-dim: rgba(245, 245, 247, 0.70);
   --app-hairline: rgba(255, 255, 255, 0.16);
+  --good: #30d158; --caution: #ffd60a; --poor: #ff453a; --nodata: #8e8e93;   /* same as the map page */
   --edge: #0a1a26;   /* same navy as the map page, so Safari's strips match */
 }
 * { box-sizing: border-box; }
@@ -56,14 +56,30 @@ main {
   padding: calc(env(safe-area-inset-top, 0px) + 92px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px);
 }
 h1 { font: 400 34px/41px var(--text); margin: 0 0 8px; }   /* the report's big title size */
-.lede { font: 400 17px/24px var(--text); color: var(--app-text); margin: 0 0 32px; }
-section { border-top: 1px solid var(--app-hairline); padding: 20px 0; }
-h2 { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text); margin: 0 0 8px; }
-section p { font: 400 15px/20px var(--text); color: var(--app-text); margin: 0; }   /* Dec 8: all About text full white for readability on the glass */
+.lede { font: 500 17px/24px var(--text); color: var(--app-text); margin: 0 0 8px; }   /* the tagline */
+.intro { font: 400 15px/20px var(--text); color: var(--app-text-2); margin: 0 0 28px; }   /* Dec 12: 85% white like the body text */
+/* Dec 12: clearer hierarchy. Section titles are larger, white and medium weight; body text is
+   regular at 85% white (--app-text-2): passes contrast on the card's brightest glass (5.4:1), where 70% didn't (4.2). */
+section { border-top: 1px solid var(--app-hairline); padding: 24px 0; }
+h2 { font: 500 20px/26px var(--text); color: var(--app-text); margin: 0 0 10px; }
+section p { font: 400 15px/22px var(--text); color: var(--app-text-2); margin: 0; }
+section p + p, section p + ul, section ul + p { margin-top: 12px; }
+section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;
+  font: 400 15px/22px var(--text); color: var(--app-text-2); }
+section strong { color: var(--app-text); }
+/* The readings: the same status pill as the Beaches list, with the meaning beside it */
+.readings li { display: grid; grid-template-columns: 96px 1fr; align-items: start; column-gap: 12px; }
+.readings .spill { justify-self: start; margin-top: 1px; }
+.spill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.spill .sdot { width: 7px; height: 7px; border-radius: 50%; }
+.spill .sdot.hollow { background: none !important; border: 1.5px solid var(--nodata); }
+.spill .mono { font: 400 11px/14px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--app-text); }
+strong { font-weight: 500; }
+section a { color: var(--app-text); text-decoration: underline; text-decoration-color: rgba(245,245,247,.45);
+  text-underline-offset: 3px; }
 
 /* embed: the map page draws the card's glass and the X, so this page is only the text, starting under the X row
    (72px, the same as the report's title) */
-.scroll-test { height: 1200px; }   /* TEMPORARY: see the note in the markup */
 html.embed, html.embed body { background: transparent; }
 html.embed .menubar { display: none; }
 /* the text scrolls inside its own box: phone Safari didn't scroll the whole page inside the sliding card */
@@ -77,39 +93,65 @@ html.embed main { height: 100%; overflow-y: auto; overscroll-behavior: contain; 
 <header class="menubar">
   <a class="pill" href="index.html">Map</a>
   <a class="logo" href="index.html" aria-label="Current. Back to the map">
-    <svg id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true"></svg>
+    <svg id="logo" class="dots" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true"></svg>
   </a>
   <a class="pill" href="about.html" aria-current="page">About</a>
 </header>
 
 <main>
   <h1>About Current</h1>
-  <p class="lede">Placeholder. Content coming soon.</p>
+  <p class="lede">Coastal water quality, made visible.</p>
+  <p class="intro">Current shows whether the water at your favorite beaches is likely safe for swimming today, so you don’t have to wait days for a lab result.</p>
 
   <section>
-    <h2>What Current does</h2>
-    <p>To be written.</p>
+    <h2>What it is</h2>
+    <p>Current rates the water at each beach as <strong>Good</strong>, <strong>Caution</strong> or <strong>Poor</strong>. Open the map to see every beach at a glance, then tap one for the full report: the reading, what’s behind it, and the latest lab result.</p>
+    <p>It’s made for swimmers, surfers and anyone heading into the water who wants a quick, clear answer.</p>
+    <p>You can also check the Current beacon on the lifeguard tower at each beach.</p>
   </section>
   <section>
-    <h2>Where the data comes from</h2>
-    <p>To be written.</p>
+    <h2>Why it exists</h2>
+    <p>Beach water is tested by sending a sample to a lab, and results can take up to two days. By the time a warning goes up, the water may have already changed, for better or worse. Current estimates what the water is like today, instead of what it was like when the last sample was taken.</p>
   </section>
   <section>
-    <h2>How to read the ratings</h2>
-    <p>To be written.</p>
+    <h2>How it works</h2>
+    <p>Many things in the environment affect how much bacteria is in the water: rain and runoff from storm drains, waves, tides, sunlight, water temperature, wind and more.</p>
+    <p>Current uses a machine learning model that learns from years of past lab results at each beach and the conditions on those days. Each day it looks at the current conditions and predicts how likely the water is to be over the safe limit. When new lab results come in, Current checks its predictions against them.</p>
   </section>
   <section>
-    <h2>Credits</h2>
-    <p>To be written.</p>
+    <h2>The readings</h2>
+    <ul class="readings">
+      <li><span class="spill"><span class="sdot" style="background:var(--good)"></span><span class="mono">Good</span></span><span>The water is likely safe for swimming.</span></li>
+      <li><span class="spill"><span class="sdot" style="background:var(--caution)"></span><span class="mono">Caution</span></span><span>Bacteria may be elevated. Consider waiting before going in.</span></li>
+      <li><span class="spill"><span class="sdot" style="background:var(--poor)"></span><span class="mono">Poor</span></span><span>The water is likely unsafe. Stay out today.</span></li>
+      <li><span class="spill"><span class="sdot hollow"></span><span class="mono">No data</span></span><span>There isn’t enough information for a reading right now.</span></li>
+    </ul>
+    <p>If the county has closed a beach or posted a warning, that always comes first.</p>
   </section>
-  <!-- TEMPORARY (Dec 8): empty space so the card can be scrolled while testing. Remove once real content is in -->
-  <div class="scroll-test" aria-hidden="true"></div>
+  <section>
+    <h2>What’s being measured</h2>
+    <p>Current tracks <strong>enterococcus</strong>, a bacteria used to detect sewage and runoff in ocean water. Elevated enterococcus results mean other germs that can make people sick are likely there too.</p>
+    <p>Most of it reaches the beach after rain, when storm drains and creeks carry runoff to the ocean. California’s safe limit is <strong>104 enterococcus per 100 mL</strong> of water.</p>
+  </section>
+  <section>
+    <h2>Sources</h2>
+    <ul>
+      <li><strong>Lab results and advisories:</strong> <a href="http://publichealth.lacounty.gov/beach/" target="_blank" rel="noopener">LA County Public Health</a></li>
+      <li><strong>Weather, waves and tides:</strong> <a href="https://forecast.weather.gov/product.php?site=LOX&amp;issuedby=LOX&amp;product=SRF" target="_blank" rel="noopener">National Weather Service</a></li>
+      <li><strong>Safe limit:</strong> <a href="http://publichealth.lacounty.gov/EH/safety/state-ocean-water-quality-standards.htm" target="_blank" rel="noopener">California ocean water quality standard</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Always follow official advisories</h2>
+    <p>A prediction is an estimate, not a lab result. Always follow lifeguards, posted signs and official closures.</p>
+  </section>
 </main>
 
 <script>
   // water drop in 14 dots, same positions as index.html
   const DOTS = [[14.00, 1.84], [17.90, 6.06], [21.26, 10.52], [23.84, 15.34], [25.08, 20.90], [23.63, 26.10], [19.40, 29.54], [13.77, 30.64], [8.40, 29.46], [4.26, 25.93], [2.92, 20.69], [4.26, 15.11], [6.88, 10.31], [10.24, 5.90]];
-  document.getElementById('logo').innerHTML = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84" fill="currentColor"/>`).join('');
+  const dots = DOTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.84" fill="currentColor"/>`).join('');
+  document.querySelectorAll('svg.dots').forEach(svg => svg.innerHTML = dots);   // the menu bar logo and the one after the title
 </script>
 </body>
 </html>
