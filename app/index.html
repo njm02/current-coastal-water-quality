@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://server.arcgisonline.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght,ROND@700,100&family=Geist+Mono:wght@400&family=Geist:wght@300;400;500&display=swap">
 <!-- Leaflet: a small open-source map library. It draws the map tiles and handles drag and pinch-zoom. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -124,7 +124,16 @@ button:focus-visible { outline: 2px solid var(--app-text); outline-offset: 2px; 
   backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6);
 }
 .menubar .logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); display: block; }
-.menubar .logo circle { fill: var(--app-text); }
+.menubar .logo circle { fill: var(--app-text); transform-box: fill-box; transform-origin: center; }
+/* Dec 13: tapping the drop spells CURRENT in Doto with round dots (ROND 100), then the drop comes back.
+   Movement inspired by a screen recording of another site's dot logo morphing letters in place. */
+.logo-word {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  font: 700 24px/1 "Doto", "Geist Mono", ui-monospace, monospace; letter-spacing: .06em;
+  font-variation-settings: "ROND" 100;   /* circular dots, like the drop */
+  color: var(--app-text); white-space: nowrap; pointer-events: none;
+}
+.logo-word span { opacity: 0; }
 .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; flex: none; }
 
 /* ---------- show-all button (zoom is by pinching, so no + / - buttons) ---------- */
@@ -387,6 +396,7 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   <a class="pill" href="index.html" id="mapPill">Map</a>
   <button class="logo" type="button" id="logoBtn" aria-label="Current. Show all beaches">
     <svg id="logo" width="28" height="32.48" viewBox="0 0 28 32.48" aria-hidden="true"></svg>
+    <span class="logo-word" aria-hidden="true"><span>C</span><span>U</span><span>R</span><span>R</span><span>E</span><span>N</span><span>T</span></span>
   </button>
   <a class="pill" href="about.html" id="aboutPill">About</a>
 </header>
@@ -1133,7 +1143,32 @@ body.about-up .tray, body.about-up .tools { opacity: 0; pointer-events: none; }
   $('logoBtn').onclick = () => {
     showAll();
     if (mini) snapTo(false);
+    spellName();
   };
+  // Dec 13: the drop spells CURRENT (tested in logo-tap-mockup.html). About 2.7 s:
+  // 1. the 14 drop dots shrink away one after another around the drop, starting at the tip
+  // 2. C U R R E N T fades in letter by letter
+  // 3. a short hold, then the word fades out while the drop dots grow back in, in the same order
+  // Tapping again during it starts over. With reduced motion the word just fades in and out.
+  const SPELL = { dotOut: 160, dotGap: 18, letterIn: 260, letterGap: 110, hold: 900, wordOut: 220, dotIn: 220 };   // ms
+  let spellAnims = [];
+  function spellName() {
+    spellAnims.forEach(a => a.cancel());
+    spellAnims = [];
+    const T = SPELL, dots = [...$('logo').querySelectorAll('circle')], letters = [...document.querySelectorAll('.logo-word span')];
+    const anim = (el, kf, o) => { const a = el.animate(kf, { fill: 'both', easing: 'cubic-bezier(.2,.7,.2,1)', ...o }); spellAnims.push(a); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      dots.forEach(c => anim(c, [{ opacity: 1 }, { opacity: 0 }, { opacity: 0, offset: .85 }, { opacity: 1 }], { duration: 1800 }));
+      letters.forEach(l => anim(l, [{ opacity: 0 }, { opacity: 1, offset: .15 }, { opacity: 1, offset: .85 }, { opacity: 0 }], { duration: 1800 }));
+      return;
+    }
+    dots.forEach((c, i) => anim(c, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(0)', opacity: 0 }], { duration: T.dotOut, delay: i * T.dotGap }));
+    const t1 = dots.length * T.dotGap + T.dotOut * .5;
+    letters.forEach((l, i) => anim(l, [{ opacity: 0 }, { opacity: 1 }], { duration: T.letterIn, delay: t1 + i * T.letterGap, easing: 'ease-out' }));
+    const t2 = t1 + (letters.length - 1) * T.letterGap + T.letterIn + T.hold;
+    letters.forEach(l => anim(l, [{ opacity: 1 }, { opacity: 0 }], { duration: T.wordOut, delay: t2, easing: 'ease-in', fill: 'forwards' }));
+    dots.forEach((c, i) => anim(c, [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: T.dotIn, delay: t2 + T.wordOut * .6 + i * T.dotGap, fill: 'forwards' }));
+  }
   // Map never reloads the page (that would replay the opening animation). While a full report is open, it closes
   // the report and shows the map with the list, like X; on the map itself it does nothing
   $('mapPill').onclick = e => {
