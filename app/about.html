@@ -7,7 +7,7 @@
 <title>Current · About</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400&family=Geist:wght@300;400;500&display=swap">
 <!-- inside the map page's About card (about.html?embed): no menu bar, clear background -->
 <script>if (/[?&]embed\b/.test(location.search)) document.documentElement.classList.add('embed');</script>
 <style>
@@ -56,7 +56,6 @@ main {
   padding: calc(env(safe-area-inset-top, 0px) + 92px) 24px calc(env(safe-area-inset-bottom, 0px) + 48px);
 }
 h1 { font: 400 34px/41px var(--text); margin: 0 0 8px; }   /* the report's big title size */
-h1 .name { font-weight: 600; }   /* Dec 13: "Current" in semibold (option C), "About" stays regular */
 .lede { font: 500 17px/24px var(--text); color: var(--app-text); margin: 0 0 8px; }   /* the tagline */
 .intro { font: 400 15px/20px var(--text); color: var(--app-text-2); margin: 0 0 28px; }   /* Dec 12: 85% white like the body text */
 /* Dec 12: clearer hierarchy. Section titles are larger, white and medium weight; body text is
@@ -100,7 +99,7 @@ html.embed main { height: 100%; overflow-y: auto; overscroll-behavior: contain; 
 </header>
 
 <main>
-  <h1>About <strong class="name">Current</strong></h1>
+  <h1>About Current</h1>
   <p class="lede">Coastal water quality, made visible.</p>
   <p class="intro">Current shows whether the water at your favorite beaches is likely safe for swimming today, so you don’t have to wait days for a lab result.</p>
 
