@@ -1,5 +1,5 @@
 // Ten beach reports (Dec 8), used by the map (index.html), each beach's full report (report.html) and the review page
-// (review/index.html). ids match the ?scan= / ?beach= links. NOT live data: authored sample values, written to be realistic.
+// (full-reports/index.html). ids match the ?scan= / ?beach= links. NOT live data: authored sample values, written to be realistic.
 //
 // Scenario (one shared storm, the same for every beach):
 //   A small late-fall storm dropped about 0.3–0.6″ on Thursday Nov 27 and ended around 3 PM.

@@ -120,11 +120,11 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 **Question:** Should a tapped beach open a floating card over the map, with the report on its own page, or should the Beaches sheet itself turn into the beach and hold the whole report, like a place in Apple Maps? I wanted one place for the whole app, because the report on a separate page felt disconnected from the map.
 
-**Setup:** I built both versions into the map with a **Card / Sheet** toggle, so I could switch between them on my phone. For the sheet's small preview I compared options in two mockups, [app/mockup-sheet-preview.html](app/mockup-sheet-preview.html) and [app/mockup-preview-cues.html](app/mockup-preview-cues.html). The comparison page is kept as [app/archive/card-vs-sheet.html](app/archive/card-vs-sheet.html).
+**Setup:** I built both versions into the map with a **Card / Sheet** toggle, so I could switch between them on my phone. For the sheet's small preview I compared options in two mockups, [app/process/mockup-sheet-preview.html](app/process/mockup-sheet-preview.html) and [app/process/mockup-preview-cues.html](app/process/mockup-preview-cues.html). The comparison page is kept as [app/process/card-vs-sheet.html](app/process/card-vs-sheet.html).
 
 **Decisions:**
 
-- **Sheet over Card.** The map is now the home page ([app/index.html](app/index.html)), and the old standalone report page is archived as [app/archive/report-page.html](app/archive/report-page.html). The report now lives in [app/report.html](app/report.html) and is only shown inside the sheet.
+- **Sheet over Card.** The map is now the home page ([app/index.html](app/index.html)), and the old standalone report page is archived as [app/process/report-page.html](app/process/report-page.html). The report now lives in [app/report.html](app/report.html) and is only shown inside the sheet.
 - **Preview: "A + Full report line".** My first preview had too little information, so everything in it looked too big next to the rest of the app. The chosen one matches the list's text sizes. It shows the name and distance, then a glass panel with the gauge (the dot-matrix status word inside), the reason, the advice and advisories, and a small "↑ Full report" line. I liked option A5 (a peek of the report below the preview) best visually, but it made the least sense: the report it showed was a fake placeholder, since pulling up swaps the whole sheet anyway.
 - **The QR scan still gets the long opening animation.** The scan opens the map with your beacon's full report already pulled up, and the animation plays inside the sheet. Opening any other beach skips it.
 - **The QR code has its own address; the plain address is the home screen.** The QR code opens `…/app/?scan=dockweiler`. The page removes `?scan=…` from the address bar straight away, so refreshing, or typing `…/app/`, opens the map with the whole bay and the Beaches list. Each future beacon can get its own `?scan=` link. This needed a new QR code: the new one is slightly denser (37 squares across instead of 33) and the old print sheet no longer opens the report.
@@ -150,9 +150,9 @@ Design and mockup history: [docs/figma-mockup-process.md](docs/figma-mockup-proc
 
 - Live site (open on a phone): https://njm02.github.io/current-coastal-water-quality/app/
 - Phone prototype for testing: [app/index.html](app/index.html), version of Dec 7, 2026. The beach map, opening on Dockweiler's full Caution report (advisories, today's report, latest lab sample, conditions, nearby beaches, history and sources) in the map's sheet, after the opening animation. The report itself is [app/report.html](app/report.html). Placeholder data only.
-- Archived for reference: the Card vs Sheet comparison, [app/archive/card-vs-sheet.html](app/archive/card-vs-sheet.html) (live at https://njm02.github.io/current-coastal-water-quality/app/archive/card-vs-sheet.html), and the standalone report page from Nov 30 to Dec 7, [app/archive/report-page.html](app/archive/report-page.html).
-- Animation prototype with controls: [opening-animation.html](app/opening-animation.html), version of Nov 23, 2026.
-- First version for comparison: [first-animation.html](app/first-animation.html).
+- Archived for reference: the Card vs Sheet comparison, [app/process/card-vs-sheet.html](app/process/card-vs-sheet.html) (live at https://njm02.github.io/current-coastal-water-quality/app/process/card-vs-sheet.html), and the standalone report page from Nov 30 to Dec 7, [app/process/report-page.html](app/process/report-page.html).
+- Animation prototype with controls: [opening-animation.html](app/process/opening-animation.html), version of Nov 23, 2026.
+- First version for comparison: [first-animation.html](app/process/first-animation.html).
 - Design: [Figma file](https://www.figma.com/design/J1Pb5bsoBUaovTzt8HiuRx/Ocean-Water-Quality-Beacon), page Design System.
 - Process notes: [figma-mockup-process.md](docs/figma-mockup-process.md).
 
